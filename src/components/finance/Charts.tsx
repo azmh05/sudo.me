@@ -14,7 +14,7 @@ export function CashflowChart({
     <div>
       <div className="mb-4 flex items-center gap-4 text-[12px] text-muted">
         <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Income</span>
-        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-muted/40" />Spending</span>
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-sand" />Spending</span>
       </div>
       <div className="relative flex h-44 items-end gap-2 sm:gap-4">
         {empty && (
@@ -25,12 +25,12 @@ export function CashflowChart({
             <div className="flex flex-1 items-end justify-center gap-1">
               <div
                 title={`Income ${formatRM(d.income)}`}
-                className="w-full max-w-5 rounded-t-md bg-accent transition-[height] duration-500"
+                className="w-full max-w-5 rounded-t-[7px] bg-accent transition-[height] duration-500"
                 style={{ height: `${(d.income / max) * 100}%`, minHeight: d.income ? 3 : 0 }}
               />
               <div
                 title={`Spending ${formatRM(d.expense)}`}
-                className="w-full max-w-5 rounded-t-md bg-muted/40 transition-[height] duration-500"
+                className="w-full max-w-5 rounded-t-[7px] bg-sand transition-[height] duration-500"
                 style={{ height: `${(d.expense / max) * 100}%`, minHeight: d.expense ? 3 : 0 }}
               />
             </div>

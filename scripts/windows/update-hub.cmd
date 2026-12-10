@@ -11,6 +11,6 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-wscript "%~dp0start-hub-hidden.vbs"
+schtasks /query /tn "sudo.me" >nul 2>&1 && (schtasks /run /tn "sudo.me" >nul) || wscript "%~dp0start-hub-hidden.vbs"
 echo sudo.me restarted. Open https://YOUR-LAPTOP.ts.net or http://localhost:3000
 pause

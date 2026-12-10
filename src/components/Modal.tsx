@@ -29,10 +29,10 @@ export function Modal({
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
-      className="m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-black/30 backdrop:backdrop-blur-[2px]"
+      className="m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-[20px] border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-[rgb(63_56_53/0.25)] backdrop:backdrop-blur-[2px]"
     >
       <div className="flex items-center justify-between border-b border-line px-5 py-4">
-        <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
+        <h2 className="font-serif text-[22px] leading-tight">{title}</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="btn-ghost -mr-2 h-8 px-2">
           <X className="size-[18px]" strokeWidth={1.75} />
         </button>

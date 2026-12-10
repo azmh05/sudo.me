@@ -45,7 +45,7 @@ export default async function FinanceOverview({
         <MonthSwitcher month={month} basePath="/finance" />
       </div>
 
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 @5xl:grid-cols-4">
         <StatCard label="Income" value={formatRM(totals.income)} icon={ArrowDownLeft} hint={monthLabel(month)} />
         <StatCard label="Spending" value={formatRM(totals.expense)} icon={ArrowUpRight}
           hint={budgetTotal ? `${percent(totals.expense, budgetTotal)}% of ${formatRM(budgetTotal)} budget` : "No budget set"} />
@@ -57,13 +57,13 @@ export default async function FinanceOverview({
         </StatCard>
       </section>
 
-      <section className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <div className="card p-5 lg:col-span-3">
-          <h2 className="mb-4 text-[15px] font-medium">Cash flow · last 6 months</h2>
+      <section className="mt-4 grid grid-cols-1 gap-4 @3xl:grid-cols-5">
+        <div className="card p-5 @3xl:col-span-3">
+          <h2 className="mb-4 font-serif text-[19px] leading-tight">Cash flow · last 6 months</h2>
           <CashflowChart data={cashflow} />
         </div>
-        <div className="card p-5 lg:col-span-2">
-          <h2 className="mb-4 text-[15px] font-medium">Spending by category</h2>
+        <div className="card p-5 @3xl:col-span-2">
+          <h2 className="mb-4 font-serif text-[19px] leading-tight">Spending by category</h2>
           {spending.length ? (
             <CategoryBars items={spending} />
           ) : (
@@ -72,10 +72,10 @@ export default async function FinanceOverview({
         </div>
       </section>
 
-      <section className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <section className="mt-4 grid grid-cols-1 gap-4 @3xl:grid-cols-2">
         <div className="card">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <h2 className="text-[15px] font-medium">Accounts</h2>
+            <h2 className="font-serif text-[19px] leading-tight">Accounts</h2>
             <span className="text-[14px] font-semibold tabular-nums">{formatRM(totalBalance)}</span>
           </div>
           <ul className="divide-y divide-line">
@@ -96,7 +96,7 @@ export default async function FinanceOverview({
 
         <div className="card">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <h2 className="text-[15px] font-medium">Budget</h2>
+            <h2 className="font-serif text-[19px] leading-tight">Budget</h2>
             {budgetTotal > 0 && (
               <span className="text-[13px] tabular-nums text-muted">
                 {formatRM(budgetUsed)} of {formatRM(budgetTotal)}

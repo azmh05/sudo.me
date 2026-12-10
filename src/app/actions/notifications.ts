@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isTime } from "@/lib/dates";
-import { sendToAll } from "@/lib/notify/push";
+import { lastPushErrors, sendToAll } from "@/lib/notify/push";
 import type { ActionResult } from "@/lib/types";
 
 type SubJSON = { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
@@ -31,8 +31,11 @@ export async function removeSubscription(endpointOrId: string | number): Promise
 
 export async function sendTestNotification(): Promise<ActionResult> {
   await requireUser();
+  const devices = await db.pushSubscription.count();
+  if (!devices) return { error: "No devices are signed up for notifications yet." };
   const sent = await sendToAll({ title: "sudo.me test", body: "Notifications are working 🎉", url: "/settings/notifications", tag: "test" }, { respectPrivacy: false });
-  return sent ? { ok: true, message: `Sent to ${sent} device${sent === 1 ? "" : "s"}.` } : { error: "No devices are signed up for notifications yet." };
+  const failed = lastPushErrors.length ? ` Couldn't reach: ${lastPushErrors.join("; ")}.` : "";
+  return sent ? { ok: true, message: `Sent to ${sent} device${sent === 1 ? "" : "s"}.${failed}` } : { error: `Sending failed.${failed}` };
 }
 
 const BOOLS = ["bills", "upkeep", "documents", "health", "planner", "dailySummary", "overdueTasks", "loginAlerts", "showDetails"] as const;

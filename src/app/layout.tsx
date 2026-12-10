@@ -1,7 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { GeistSans } from "geist/font/sans";
+import localFont from "next/font/local";
 import "./globals.css";
 import { APP_FULL_NAME, APP_NAME } from "@/lib/config";
+
+// Fonts are bundled with the Hub (no requests to Google), see src/app/fonts.
+const body = localFont({
+  src: [{ path: "./fonts/DMSans-Variable.ttf", weight: "100 1000", style: "normal" }],
+  variable: "--font-body",
+  display: "swap",
+});
+const display = localFont({
+  src: [
+    { path: "./fonts/CrimsonText-Regular.ttf", weight: "400", style: "normal" },
+    { path: "./fonts/CrimsonText-Italic.ttf", weight: "400", style: "italic" },
+    { path: "./fonts/CrimsonText-SemiBold.ttf", weight: "600", style: "normal" },
+  ],
+  variable: "--font-display",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: { default: APP_FULL_NAME, template: `%s · ${APP_FULL_NAME}` },
@@ -12,8 +28,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f7f6f3" },
-    { media: "(prefers-color-scheme: dark)", color: "#121211" },
+    { media: "(prefers-color-scheme: light)", color: "#f1e9e4" },
+    { media: "(prefers-color-scheme: dark)", color: "#1c1816" },
   ],
 };
 
@@ -22,7 +38,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('theme');var d=t
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
+    <html lang="en" className={`${body.variable} ${display.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

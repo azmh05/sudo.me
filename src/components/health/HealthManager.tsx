@@ -29,6 +29,7 @@ import { ToneBadge } from "../DueBadge";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
 import { MoneyInput } from "../MoneyInput";
 import { EmptyState } from "../ui";
+import { useOpenNewFromUrl } from "@/lib/use-open-new";
 
 type Open =
   | { mode: "checkup"; checkup?: CheckupRow }
@@ -74,6 +75,7 @@ export function HealthManager({
 }) {
   const [open, setOpen] = useState<Open>(null);
   const close = useCallback(() => setOpen(null), []);
+  useOpenNewFromUrl(() => setOpen({ mode: "appointment" }));
   const activeCheckups = checkups.filter((c) => c.active);
   const paused = checkups.filter((c) => !c.active);
 
@@ -85,12 +87,12 @@ export function HealthManager({
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
+      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+        <div className="space-y-4 @3xl:col-span-2">
           {pending.length > 0 && (
             <div className="card overflow-hidden border-warning/40">
               <div className="border-b border-line bg-warning/5 px-5 py-3">
-                <h2 className="text-[15px] font-medium">How did it go?</h2>
+                <h2 className="font-serif text-[19px] leading-tight">How did it go?</h2>
                 <p className="text-[13px] text-muted">These appointments have passed. Mark them done to schedule the next one.</p>
               </div>
               <ul className="divide-y divide-line">
@@ -104,7 +106,7 @@ export function HealthManager({
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
               <div>
-                <h2 className="text-[15px] font-medium">Recurring check-ups</h2>
+                <h2 className="font-serif text-[19px] leading-tight">Recurring check-ups</h2>
                 <p className="text-[12px] text-muted">Reminds you when it&apos;s time to book</p>
               </div>
               <button type="button" onClick={() => setOpen({ mode: "checkup" })} className="btn-ghost h-9 px-3 text-[13px]">
@@ -164,7 +166,7 @@ export function HealthManager({
 
           <section className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-line px-5 py-3">
-              <h2 className="text-[15px] font-medium">Upcoming appointments</h2>
+              <h2 className="font-serif text-[19px] leading-tight">Upcoming appointments</h2>
               <button type="button" onClick={() => setOpen({ mode: "appointment" })} className="btn-primary h-9 px-3 text-[13px]">
                 <Plus className="size-4" /> Add appointment
               </button>
@@ -199,7 +201,7 @@ export function HealthManager({
           )}
         </div>
 
-        <aside className="lg:col-span-1">
+        <aside className="@3xl:col-span-1">
           <ProfileCard profile={profile} onEdit={() => setOpen({ mode: "profile" })} />
         </aside>
       </div>
@@ -255,7 +257,7 @@ function ProfileCard({ profile: p, onEdit }: { profile: HealthProfileRow; onEdit
   return (
     <section className="card">
       <div className="flex items-center justify-between border-b border-line px-5 py-3">
-        <h2 className="flex items-center gap-2 text-[15px] font-medium">
+        <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
           <ClipboardList className="size-4 text-muted" strokeWidth={1.75} /> Health info
         </h2>
         <button type="button" onClick={onEdit} className="btn-ghost h-8 px-2.5 text-[13px]">

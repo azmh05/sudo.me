@@ -7,7 +7,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="w-full max-w-[380px]">
         <div className="mb-8 flex flex-col items-center text-center">
           <BrandMark className="size-12" />
-          <h1 className="mt-5 text-[22px] font-semibold tracking-tight">{APP_FULL_NAME}</h1>
+          <h1 className="mt-5 font-serif text-[32px] leading-tight">{APP_FULL_NAME}</h1>
         </div>
         {children}
         <p className="mt-8 text-center text-[12px] text-muted">Private system · only you can access this</p>

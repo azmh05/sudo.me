@@ -32,10 +32,10 @@ export function SecurityPanel({
   history: { id: number; at: string; success: boolean; device: string }[];
 }) {
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
       <div className="space-y-4">
         <section className="card p-5">
-          <h2 className="flex items-center gap-2 text-[15px] font-medium">
+          <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
             <MonitorSmartphone className="size-4 text-muted" strokeWidth={1.75} /> Sign-ins
           </h2>
           <dl className="mt-4 space-y-3 text-[14px]">
@@ -62,7 +62,7 @@ export function SecurityPanel({
       </div>
 
       <section className="card self-start overflow-hidden">
-        <h2 className="border-b border-line px-5 py-3 text-[15px] font-medium">Login history</h2>
+        <h2 className="border-b border-line px-5 py-3 font-serif text-[19px] leading-tight">Login history</h2>
         <ul className="max-h-[36rem] divide-y divide-line overflow-y-auto">
           {history.map((h) => (
             <li key={h.id} className="flex items-center gap-3 px-5 py-2.5">
@@ -108,7 +108,7 @@ function ChangePassword() {
 
   return (
     <form ref={formRef} action={action} className="card space-y-4 p-5">
-      <h2 className="flex items-center gap-2 text-[15px] font-medium">
+      <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
         <KeyRound className="size-4 text-muted" strokeWidth={1.75} /> Change password
       </h2>
       <div>
@@ -135,7 +135,7 @@ function IdleLockSetting({ minutes }: { minutes: number }) {
   const [pending, start] = useTransition();
   return (
     <section className="card p-5">
-      <h2 className="flex items-center gap-2 text-[15px] font-medium">
+      <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
         <Timer className="size-4 text-muted" strokeWidth={1.75} /> Auto-lock
       </h2>
       <p className="mt-1 text-[13px] text-muted">Sign out automatically when the Hub is left open without activity.</p>

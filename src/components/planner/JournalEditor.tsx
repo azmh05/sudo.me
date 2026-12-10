@@ -45,8 +45,8 @@ export function JournalEditor({ date, entry, list, encrypted }: { date: string; 
   const href = (d: string) => (d === today ? "/planner/journal" : `/planner/journal?date=${d}`);
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <form action={action} autoComplete="off" className="card p-5 lg:col-span-2">
+    <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+      <form action={action} autoComplete="off" className="card p-5 @3xl:col-span-2">
         <input type="hidden" name="date" value={date} />
         <input type="hidden" name="mood" value={mood ?? ""} />
 
@@ -111,7 +111,7 @@ export function JournalEditor({ date, entry, list, encrypted }: { date: string; 
       </form>
 
       <aside className="card self-start overflow-hidden">
-        <h2 className="border-b border-line px-5 py-3 text-[15px] font-medium">Past entries</h2>
+        <h2 className="border-b border-line px-5 py-3 font-serif text-[19px] leading-tight">Past entries</h2>
         {list.length === 0 ? (
           <p className="px-5 py-6 text-[13px] text-muted">Your entries will be listed here.</p>
         ) : (

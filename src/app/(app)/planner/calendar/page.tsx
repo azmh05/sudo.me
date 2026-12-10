@@ -28,8 +28,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const navBtn = "grid size-9 place-items-center rounded-lg text-muted transition hover:bg-subtle hover:text-ink";
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
-      <section className="card p-3 sm:p-4 lg:col-span-3">
+    <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-5">
+      <section className="card p-3 sm:p-4 @3xl:col-span-3">
         <div className="mb-3 flex items-center justify-between">
           <Link href={href(shiftMonth(month, -1))} className={navBtn} aria-label="Previous month"><ChevronLeft className="size-[18px]" /></Link>
           <div className="text-center">
@@ -86,9 +86,9 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         </div>
       </section>
 
-      <section className="card self-start overflow-hidden lg:col-span-2">
+      <section className="card self-start overflow-hidden @3xl:col-span-2">
         <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
-          <h2 className="text-[15px] font-medium">{selected === today ? "Today" : formatLongDate(selected)}</h2>
+          <h2 className="font-serif text-[19px] leading-tight">{selected === today ? "Today" : formatLongDate(selected)}</h2>
           <AddButtons date={selected} compact />
         </div>
         <ItemList items={items.filter((it) => it.date === selected)} empty="Nothing on this day." />

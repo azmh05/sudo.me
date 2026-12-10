@@ -96,10 +96,10 @@ export function NotificationsPanel({ publicKey, prefs, devices }: { publicKey: s
     });
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
       <div className="space-y-4">
         <section className="card p-5">
-          <h2 className="flex items-center gap-2 text-[15px] font-medium">
+          <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
             <Bell className="size-4 text-muted" strokeWidth={1.75} /> This device
           </h2>
           <div className="mt-3 text-[14px]">
@@ -147,7 +147,7 @@ export function NotificationsPanel({ publicKey, prefs, devices }: { publicKey: s
         </section>
 
         <section className="card overflow-hidden">
-          <h2 className="flex items-center gap-2 border-b border-line px-5 py-3 text-[15px] font-medium">
+          <h2 className="flex items-center gap-2 border-b border-line px-5 py-3 font-serif text-[19px] leading-tight">
             <Smartphone className="size-4 text-muted" strokeWidth={1.75} /> Devices receiving notifications
           </h2>
           {devices.length === 0 ? (
@@ -199,7 +199,7 @@ function PrefsForm({ prefs }: { prefs: Prefs }) {
   ];
   return (
     <form action={action} className="card self-start p-5">
-      <h2 className="text-[15px] font-medium">What to notify me about</h2>
+      <h2 className="font-serif text-[19px] leading-tight">What to notify me about</h2>
       <ul className="mt-3 divide-y divide-line">
         {rows.map(([key, label, hint]) => (
           <li key={key}>

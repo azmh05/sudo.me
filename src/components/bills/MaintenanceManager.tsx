@@ -35,7 +35,7 @@ export function MaintenanceManager({
     <>
       <div className="card overflow-hidden">
         <div className="flex items-center justify-between border-b border-line px-5 py-3">
-          <h2 className="text-[15px] font-medium">Home & Devices</h2>
+          <h2 className="font-serif text-[19px] leading-tight">Home & Devices</h2>
           <button type="button" onClick={() => setOpen({ mode: "new" })} className="btn-primary h-9 px-3 text-[14px]">
             <Plus className="size-4" /> Add item
           </button>

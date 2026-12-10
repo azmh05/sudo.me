@@ -14,13 +14,13 @@ export function CategoriesManager({ categories }: { categories: CategoryOption[]
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
         {(["EXPENSE", "INCOME"] as const).map((kind) => {
           const list = categories.filter((c) => c.kind === kind);
           return (
             <div key={kind} className="card">
               <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-                <h2 className="text-[15px] font-medium">{kind === "EXPENSE" ? "Spending" : "Income"} categories</h2>
+                <h2 className="font-serif text-[19px] leading-tight">{kind === "EXPENSE" ? "Spending" : "Income"} categories</h2>
                 <button type="button" onClick={() => setEditing({ kind })} className="btn-ghost h-8 px-2.5 text-[13px]">
                   <Plus className="size-4" /> Add
                 </button>

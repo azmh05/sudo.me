@@ -22,16 +22,12 @@ export function Greeting({ name }: { name: string }) {
   }, []);
 
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <p className="eyebrow min-h-[18px]">{now ? dateFmt.format(now) : ""}</p>
-        <h1 className="mt-1.5 text-[26px] font-semibold tracking-tight sm:text-[30px]">
-          {now ? greetingFor(now.getHours()) : "Welcome"}, {name}
-        </h1>
-      </div>
-      <p className="text-[28px] font-light tabular-nums tracking-tight text-muted sm:text-[32px]">
-        {now ? timeFmt.format(now) : ""}
-      </p>
+    <header className="mb-10">
+      <p className="eyebrow min-h-[18px]">{now ? `${dateFmt.format(now)} · ${timeFmt.format(now)}` : ""}</p>
+      <h1 className="mt-3 font-serif text-[38px] font-normal leading-[1.05] tracking-[-0.01em] sm:text-[50px]">
+        {now ? greetingFor(now.getHours()) : "Welcome"}, {name}
+      </h1>
+      <p className="mt-2.5 text-[15px] text-muted">Here&apos;s how your month is going.</p>
     </header>
   );
 }

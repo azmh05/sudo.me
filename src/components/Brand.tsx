@@ -17,8 +17,8 @@ export function Brand() {
     <div className="flex items-center gap-2.5">
       <BrandMark />
       <div className="leading-tight">
-        <p className="text-[15px] font-semibold tracking-tight">{APP_NAME}</p>
-        <p className="text-[12px] text-muted">Private workspace</p>
+        <p className="font-serif text-[21px] font-semibold leading-none tracking-tight">{APP_NAME}</p>
+        <p className="mt-1 text-[11.5px] text-muted">Private workspace</p>
       </div>
     </div>
   );

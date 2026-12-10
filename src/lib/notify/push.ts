@@ -21,7 +21,11 @@ export async function getNotificationPrefs() {
   );
 }
 
+// Returns how many devices it reached; failures (with status codes) are in `lastPushErrors`.
+export let lastPushErrors: string[] = [];
+
 export async function sendToAll(payload: Payload, { respectPrivacy = true } = {}) {
+  lastPushErrors = [];
   const subs = await rawDb.pushSubscription.findMany();
   if (!subs.length) return 0;
   const prefs = await getNotificationPrefs();
@@ -43,7 +47,8 @@ export async function sendToAll(payload: Payload, { respectPrivacy = true } = {}
         const code = (e as { statusCode?: number }).statusCode;
         // 404/410: the device unsubscribed or the browser data was cleared — forget it.
         if (code === 404 || code === 410) await rawDb.pushSubscription.deleteMany({ where: { id: s.id } });
-        else console.error("[push] send failed:", code ?? (e as Error).message);
+        else console.error("[push] send failed:", code ?? (e as Error).message, (e as { body?: string }).body ?? "");
+        lastPushErrors.push(`${s.device}: ${code ?? "error"}${code === 403 ? " (rejected — set VAPID_SUBJECT in .env)" : code === 404 || code === 410 ? " (device unsubscribed, removed)" : ""}`);
       }
     }),
   );

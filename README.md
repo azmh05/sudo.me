@@ -75,21 +75,19 @@ Auto-start (no terminal needed) and phone access are set up in Step 6.
 1. Close XAMPP. Right-click **XAMPP Control Panel** → **Run as administrator**.
 2. Tick the **Service** box next to **MySQL** → **Yes**. MySQL now starts with Windows.
 
-### B. Start the Hub automatically (fast production mode)
-1. Stop `npm run dev` if it's running (Ctrl + C).
-2. In the VS Code terminal: `npm run build` (takes a minute).
-3. Press **Win + R**, type `shell:startup`, press Enter. A folder opens.
-4. In your project, open `scripts\windows`. Right-click **start-hub-hidden.vbs** →
-   **Show more options** → **Create shortcut**. Move that shortcut into the Startup folder.
-5. Double-click the shortcut once now to start the Hub. Open http://localhost:3000.
+### B. Start everything automatically at sign-in
+1. Stop `npm run dev` if it's running (Ctrl + C), then run `npm run build` once.
+2. In `scripts\windows`, double-click **setup-autostart.cmd** → click **Yes** to allow admin.
+3. It sets MySQL to start with Windows, creates a "sudo.me" startup task, removes the old
+   Startup-folder shortcut, and starts the Hub. Done.
 
-From now on the Hub starts by itself when you sign in to Windows — no terminal.
+From now on: turn on the laptop → sign in → wait ~30 seconds → open sudo.me.
 
 | Script (in `scripts\windows`) | Use it when |
 |---|---|
 | `update-hub.cmd` | After copying in an update (rebuilds + restarts) |
 | `stop-hub.cmd` | You want to stop the Hub, e.g. before using `npm run dev` |
-| `start-hub-hidden.vbs` | Start it again without restarting Windows |
+| `autostart.ps1` | Start MySQL + Hub by hand (right-click → Run with PowerShell) |
 
 Logs are in the `logs` folder if something goes wrong.
 
@@ -118,6 +116,17 @@ The Hub itself only listens on the laptop (127.0.0.1), so nobody on the same Wi-
 Open **Settings → Notifications** on each device (on iPhone, from the Home Screen icon) →
 **Turn on notifications** → **Send a test**. Choose what you want to be notified about on the same page.
 Notifications are sent by the laptop, so they only go out while it's on and awake.
+
+## Look & layout
+
+- **Left menu:** grouped (Home · Money · Life · Me), with **+ New** to add anything and
+  **Search** at the top. The « button at the bottom shrinks it to icons; » brings it back.
+- **Search:** press **Ctrl + K** anywhere to jump to a page or find a bill, goal, task,
+  record, event or appointment by name.
+- **Today panel (right):** this month's calendar, today's tasks and what's coming up.
+  Shows on wide windows; **Hide ›** tucks it away and the **Today** tab brings it back.
+- Light and dark mode: the moon/sun button next to your name.
+- Fonts (Crimson Text and DM Sans) are bundled in `src/app/fonts`, so nothing loads from the internet.
 
 ## Backups
 

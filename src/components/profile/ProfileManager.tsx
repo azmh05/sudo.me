@@ -117,7 +117,7 @@ export function ProfileManager({ info, entries, photos }: { info: ProfileInfoRow
             </span>
           </button>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[20px] font-semibold tracking-tight">{name}</h2>
+            <h2 className="font-serif text-[28px] leading-tight">{name}</h2>
             <p className="text-[13px] text-muted">
               {[info.preferredName ? `Goes by ${info.preferredName}` : null, info.dateOfBirth ? `${age(info.dateOfBirth)} years old · born ${formatLongDate(info.dateOfBirth).replace(/^\w+, /, "")}` : null]
                 .filter(Boolean)
@@ -141,7 +141,7 @@ export function ProfileManager({ info, entries, photos }: { info: ProfileInfoRow
         {info.about && <p className="mt-4 whitespace-pre-line border-t border-line pt-4 text-[14px] leading-relaxed">{info.about}</p>}
       </section>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
         {ORDER.map((kind) => {
           const cfg = KIND[kind];
           const list = entries.filter((e) => e.kind === kind);
@@ -149,7 +149,7 @@ export function ProfileManager({ info, entries, photos }: { info: ProfileInfoRow
           return (
             <section key={kind} className="card self-start overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                <h2 className="flex items-center gap-2 text-[15px] font-medium">
+                <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
                   <Icon className="size-4 text-muted" strokeWidth={1.75} /> {cfg.label}
                 </h2>
                 <button type="button" onClick={() => setOpen({ mode: "entry", kind })} className="btn-ghost h-8 px-2.5 text-[13px]" aria-label={cfg.add}>

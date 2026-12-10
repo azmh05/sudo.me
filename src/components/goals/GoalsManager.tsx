@@ -11,6 +11,7 @@ import { cn, formatRM, formatSignedRM, percent } from "@/lib/utils";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
 import { EmptyState, Progress } from "../ui";
 import { MoneyInput } from "../MoneyInput";
+import { useOpenNewFromUrl } from "@/lib/use-open-new";
 
 const TYPE_INFO = {
   SAVINGS: { label: "Savings", icon: Target },
@@ -30,6 +31,7 @@ const monthYear = (iso: string) =>
 export function GoalsManager({ goals, avgSpending }: { goals: GoalRow[]; avgSpending: number }) {
   const [open, setOpen] = useState<Open>(null);
   const close = useCallback(() => setOpen(null), []);
+  useOpenNewFromUrl(() => setOpen({ mode: "new" }));
   const active = goals.filter((g) => !g.archived);
   const archived = goals.filter((g) => g.archived);
   const totalSaved = active.reduce((s, g) => s + g.saved, 0);
@@ -53,7 +55,7 @@ export function GoalsManager({ goals, avgSpending }: { goals: GoalRow[]; avgSpen
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 @5xl:grid-cols-3">
         {active.map((g) => (
           <GoalCard key={g.id} goal={g} onEdit={() => setOpen({ mode: "edit", goal: g })} onAdd={() => setOpen({ mode: "add", goal: g })} />
         ))}
@@ -76,7 +78,7 @@ export function GoalsManager({ goals, avgSpending }: { goals: GoalRow[]; avgSpen
       {archived.length > 0 && (
         <details className="mt-8">
           <summary className="cursor-pointer text-[13px] text-muted hover:text-ink">Completed & archived ({archived.length})</summary>
-          <div className="mt-3 grid grid-cols-1 gap-4 opacity-70 md:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-4 opacity-70 md:grid-cols-2 @5xl:grid-cols-3">
             {archived.map((g) => <GoalCard key={g.id} goal={g} onEdit={() => setOpen({ mode: "edit", goal: g })} />)}
           </div>
         </details>

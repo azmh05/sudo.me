@@ -22,10 +22,10 @@ export function DataPanel({ backups, months }: { backups: BackupInfo[]; months: 
   const close = useCallback(() => setRestoring(null), []);
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
       <div className="space-y-4">
         <section className="card p-5">
-          <h2 className="flex items-center gap-2 text-[15px] font-medium">
+          <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
             <FileSpreadsheet className="size-4 text-muted" strokeWidth={1.75} /> Excel export
           </h2>
           <p className="mt-1 text-[13px] text-muted">
@@ -40,7 +40,7 @@ export function DataPanel({ backups, months }: { backups: BackupInfo[]; months: 
         </section>
 
         <section className="card p-5">
-          <h2 className="flex items-center gap-2 text-[15px] font-medium">
+          <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
             <FileText className="size-4 text-muted" strokeWidth={1.75} /> Monthly report (PDF)
           </h2>
           <p className="mt-1 text-[13px] text-muted">A clean one-page summary with charts. Open it, then tap “Save as PDF”.</p>
@@ -55,7 +55,7 @@ export function DataPanel({ backups, months }: { backups: BackupInfo[]; months: 
 
       <section className="card self-start overflow-hidden">
         <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
-          <h2 className="flex items-center gap-2 text-[15px] font-medium">
+          <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
             <DatabaseBackup className="size-4 text-muted" strokeWidth={1.75} /> Backups
           </h2>
           <button type="button" disabled={pending} onClick={() => start(async () => setResult(await backupNow()))} className="btn-primary h-9 px-3 text-[13px]">

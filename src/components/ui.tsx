@@ -3,10 +3,10 @@ import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: React.ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
+    <header className="mb-10 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-[26px] font-semibold tracking-tight sm:text-[30px]">{title}</h1>
-        {description && <p className="mt-1 text-[15px] text-muted">{description}</p>}
+        <h1 className="title-page">{title}</h1>
+        {description && <p className="mt-2 text-[15px] text-muted">{description}</p>}
       </div>
       {actions}
     </header>
@@ -27,12 +27,12 @@ export function StatCard({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="card p-5">
+    <div className="card p-6">
       <div className="flex items-center justify-between">
         <p className="text-[13px] font-medium text-muted">{label}</p>
         {Icon && <Icon className="size-4 text-muted" strokeWidth={1.75} />}
       </div>
-      <p className="mt-3 text-[26px] font-semibold tracking-tight tabular-nums">{value}</p>
+      <p className="mt-3 text-[28px] font-semibold tracking-tight tabular-nums">{value}</p>
       {hint && <p className="mt-1 text-[13px] text-muted">{hint}</p>}
       {children}
     </div>

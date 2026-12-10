@@ -34,7 +34,7 @@ export function AccountsManager({ accounts }: { accounts: AccountWithBalance[] }
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 @5xl:grid-cols-3">
         {active.map((a) => (
           <AccountCard key={a.id} account={a} onEdit={() => setEditing(a)} />
         ))}
@@ -53,7 +53,7 @@ export function AccountsManager({ accounts }: { accounts: AccountWithBalance[] }
           <summary className="cursor-pointer text-[13px] text-muted hover:text-ink">
             Archived accounts ({archived.length})
           </summary>
-          <div className="mt-3 grid grid-cols-1 gap-4 opacity-70 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-3 grid grid-cols-1 gap-4 opacity-70 sm:grid-cols-2 @5xl:grid-cols-3">
             {archived.map((a) => (
               <AccountCard key={a.id} account={a} onEdit={() => setEditing(a)} />
             ))}

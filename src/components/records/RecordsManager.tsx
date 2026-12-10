@@ -39,6 +39,7 @@ import { cn } from "@/lib/utils";
 import { DueBadge } from "../DueBadge";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
 import { EmptyState } from "../ui";
+import { useOpenNewFromUrl } from "@/lib/use-open-new";
 
 const ICON: Record<RecordCategoryKey, LucideIcon> = {
   IDENTITY: UserRound,
@@ -68,6 +69,7 @@ export function RecordsManager({ records, keyReady }: { records: RecordRow[]; ke
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<RecordCategoryKey | "">("");
   const close = useCallback(() => setOpen(null), []);
+  useOpenNewFromUrl(() => setOpen({ mode: "new" }));
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
@@ -115,7 +117,7 @@ export function RecordsManager({ records, keyReady }: { records: RecordRow[]; ke
       {attention.length > 0 && (
         <div className="card mb-4 overflow-hidden">
           <div className="border-b border-line px-5 py-3">
-            <h2 className="text-[15px] font-medium">Needs attention</h2>
+            <h2 className="font-serif text-[19px] leading-tight">Needs attention</h2>
           </div>
           <ul className="divide-y divide-line">
             {attention.map((r) => (
@@ -148,14 +150,14 @@ export function RecordsManager({ records, keyReady }: { records: RecordRow[]; ke
           <EmptyState icon={Search} title="Nothing matches" text="Try a different search or category." />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
           {ORDER.filter((c) => filtered.some((r) => r.category === c)).map((c) => {
             const Icon = ICON[c];
             return (
               <section key={c} className="card self-start overflow-hidden">
                 <div className="flex items-center gap-2 border-b border-line px-5 py-3">
                   <Icon className="size-4 text-muted" strokeWidth={1.75} />
-                  <h2 className="text-[14px] font-medium">{RECORD_CATEGORY_LABEL[c]}</h2>
+                  <h2 className="font-serif text-[18px] leading-tight">{RECORD_CATEGORY_LABEL[c]}</h2>
                 </div>
                 <ul className="divide-y divide-line">
                   {filtered.filter((r) => r.category === c).map((r) => (
