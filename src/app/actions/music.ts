@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { searchYouTube, SearchError } from "@/lib/music";
+import { searchYouTube, SearchError, youtubeSuggestions } from "@/lib/music";
 import { parseListId, VIDEO_ID, type Track } from "@/lib/music-types";
 import type { ActionResult } from "@/lib/types";
 
@@ -41,6 +41,12 @@ export async function searchMusic(query: string): Promise<{ tracks?: Track[]; er
   } catch (e) {
     return { error: e instanceof SearchError ? e.message : "Search failed. Check your internet connection." };
   }
+}
+
+// Words to show while you type in the search box. Doesn't use the daily search limit.
+export async function suggestMusic(query: string): Promise<string[]> {
+  await requireUser();
+  return youtubeSuggestions(String(query ?? ""));
 }
 
 export async function setFavourite(track: Track, favourite: boolean): Promise<ActionResult> {
