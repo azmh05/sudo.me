@@ -89,6 +89,8 @@ backup in the Hub (Settings → Export & backups).
 
 ## Moving from XAMPP (one time, if you used the MySQL version)
 
+**Langkah dalam Bahasa Melayu: [PINDAH-DARI-XAMPP.md](PINDAH-DARI-XAMPP.md)**
+
 **It happens by itself.** Make sure XAMPP's MySQL is running (as it normally is), get the
 update, and run `scripts\windows\update-hub.cmd` (Linux: `scripts/linux/update-hub.sh`).
 It sees the old `DATABASE_URL` in `.env` and:
