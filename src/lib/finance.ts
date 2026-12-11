@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { db } from "./db";
 import { dateToISO, monthLabel, monthRange, shiftMonth } from "./dates";
 import type {
@@ -35,13 +35,19 @@ const DEFAULT_EXPENSE = [
   "Others",
 ];
 
+// Two pages opening at the same moment can both try to add the defaults. Each insert is
+// all-or-nothing, so if the other one got there first there's nothing left to do.
+function ignoreAlreadyAdded(e: unknown) {
+  if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") return;
+  throw e;
+}
+
 export async function ensureFinanceDefaults() {
   const [accounts, categories] = await Promise.all([db.account.count(), db.category.count()]);
   if (accounts === 0) {
-    await db.account.createMany({
-      data: DEFAULT_ACCOUNTS.map((a, i) => ({ ...a, sortOrder: i })),
-      skipDuplicates: true,
-    });
+    await db.account
+      .createMany({ data: DEFAULT_ACCOUNTS.map((a, i) => ({ ...a, sortOrder: i })) })
+      .catch(ignoreAlreadyAdded);
   }
   if (categories === 0) {
     await db.category.createMany({
@@ -49,8 +55,7 @@ export async function ensureFinanceDefaults() {
         ...DEFAULT_INCOME.map((name) => ({ name, kind: "INCOME" as const })),
         ...DEFAULT_EXPENSE.map((name) => ({ name, kind: "EXPENSE" as const })),
       ],
-      skipDuplicates: true,
-    });
+    }).catch(ignoreAlreadyAdded);
   }
 }
 
