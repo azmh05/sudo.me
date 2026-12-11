@@ -1,7 +1,7 @@
 # My Personal Hub
 
 Private, all-in-one manager for personal info, records and finances.
-Runs on your own Windows laptop with XAMPP MySQL. Currency: RM.
+Runs on your own Windows laptop with XAMPP MySQL, or on Linux with MariaDB. Currency: RM.
 
 **Name:** change it in `src/lib/config.ts`.
 
@@ -44,6 +44,54 @@ npm run dev
 ```
 Open **http://localhost:3000**. The first visit asks you to create your
 name and password — that becomes the only account.
+
+---
+
+## First-time setup (Linux)
+
+Works on Ubuntu, Mint, Debian, Fedora, Arch/CachyOS and similar. Uses MariaDB (the same
+database XAMPP has inside) instead of XAMPP. Run the commands in a terminal, in the project folder.
+
+1. **Install Node.js 20 or newer, git and MariaDB:**
+   - Ubuntu / Mint / Debian: `sudo apt install nodejs npm git mariadb-server`
+     (if `node -v` shows below 20, install Node from nodejs.org instead)
+   - Fedora: `sudo dnf install nodejs git mariadb-server`
+   - Arch / CachyOS / Manjaro: `sudo pacman -S nodejs npm git mariadb`
+2. **Get the project:** `git clone https://github.com/azmh05/sudo.me.git && cd sudo.me`
+3. **Set up the database** (asks for your password once):
+   ```
+   scripts/linux/setup-mariadb.sh
+   ```
+   It makes table names ignore upper/lower case (like MySQL on Windows; without it the
+   database step below fails on Linux), starts MariaDB at boot, creates the `personal_hub`
+   database with its own login, and writes `DATABASE_URL` into `.env` for you.
+4. **Finish `.env`:** fill in `AUTH_SECRET` and `ENCRYPTION_KEY` as in Windows step 3.
+5. **Install and create the tables:**
+   ```
+   npm install
+   npx prisma generate
+   npx prisma migrate deploy
+   ```
+6. **Run it:** `npm run dev`, then open http://localhost:3000.
+7. **Auto-start** (instead of Windows Step 7 A–B): stop `npm run dev` (Ctrl + C), then run once:
+   ```
+   scripts/linux/setup-autostart.sh
+   ```
+   It makes a `sudo-me` service that starts the Hub when the laptop turns on.
+   Phone access (Tailscale), the app install and notifications work the same as on Windows
+   (Step 7 C–E); in C, run `sudo tailscale serve --bg 3000`.
+
+| Script (in `scripts/linux`) | Use it when |
+|---|---|
+| `update-hub.sh` | After `git pull` or copying in an update (installs, updates the database, rebuilds, restarts) |
+| `stop-hub.sh` | You want to stop the Hub, e.g. before using `npm run dev` |
+| `start-hub.sh` | Start the Hub by hand without the service |
+
+Check it's running: `systemctl --user status sudo-me`. Logs are in the `logs` folder.
+
+**Moving from Windows to Linux:** make a backup on Windows (Settings → Export & backups),
+copy the `backups` folder and `.env` (keep the same `ENCRYPTION_KEY`), set up Linux as above,
+then restore the backup in the Hub. Keep the new `DATABASE_URL` that setup-mariadb.sh wrote.
 
 ---
 
@@ -155,7 +203,7 @@ Search needs a free key from Google (about 100 searches a day; playing songs doe
 5. (Recommended) Click the key → **API restrictions → Restrict key → YouTube Data API v3** → **Save**.
 6. Open `.env` in VS Code and add a line (use your own key):
    `YOUTUBE_API_KEY="AIza..."`
-7. Run `scripts\windows\update-hub.cmd`.
+7. Run `scripts\windows\update-hub.cmd` (Linux: `scripts/linux/update-hub.sh`).
 
 No credit card is needed. Keep the key private, like the other values in `.env`.
 
@@ -183,7 +231,9 @@ from `.env`. Uploaded files are saved in the `storage/records` folder.
 ## Troubleshooting
 
 - **`Can't reach database server`** — MySQL isn't started in XAMPP, or the
-  password in `.env` is wrong.
+  password in `.env` is wrong. On Linux: `sudo systemctl start mariadb`.
+- **Linux: `Table '...' doesn't exist` while running `prisma migrate`** — MariaDB is
+  case-sensitive. Run `scripts/linux/setup-mariadb.sh` (before any tables were made).
 - **`AUTH_SECRET is missing`** — `.env` wasn't created, or the secret is shorter
   than 32 characters.
 - **Port 3000 already in use** — close the other terminal running `npm run dev`.
