@@ -1,5 +1,6 @@
 import {
   CalendarCheck,
+  ChartCandlestick,
   FolderLock,
   HeartPulse,
   LayoutDashboard,
@@ -24,6 +25,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/finance", label: "Finance", icon: Wallet },
       { href: "/bills", label: "Bills & Maintenance", icon: Receipt },
       { href: "/goals", label: "Goals", icon: Target },
+      { href: "/stocks", label: "Stocks", icon: ChartCandlestick },
     ],
   },
   {

@@ -267,6 +267,33 @@ Search needs a free key from Google (about 100 searches a day; playing songs doe
 
 No credit card is needed. Keep the key private, like the other values in `.env`.
 
+### Stocks: Finnhub API key
+
+The **Stocks** page shows US stock prices, analyst ratings (buy / hold / sell), earnings and
+company news. Prices and ratings come from [Finnhub](https://finnhub.io)'s free plan, which needs a
+free key. Market news also comes from Bing News, which needs no key, so the page shows news even
+before you add one.
+
+1. Sign up for free at <https://finnhub.io/register> (no card needed).
+2. On the dashboard, copy your **API key**.
+3. Open `.env` and add (or fill in) this line:
+
+   ```
+   FINNHUB_API_KEY="paste-your-key-here"
+   ```
+
+4. Run the update script (`update-hub`) or restart the hub.
+
+Good to know:
+
+- **US stocks only.** Finnhub's free plan has no Bursa Malaysia or other markets.
+- The free plan allows 60 requests a minute. The hub keeps answers for a while (prices 1 minute,
+  ratings 6 hours, company details 1 day), and the watchlist holds up to 20 stocks, so you
+  won't reach the limit in normal use.
+- The S&P 500, Nasdaq 100 and Dow Jones cards show the funds that follow them (SPY, QQQ, DIA),
+  because the indexes themselves aren't on the free plan. There's no price chart for the same reason.
+- For information only, not advice to buy or sell.
+
 ## Backups
 
 - A backup is made **automatically once a day** (newest 14 kept) in the `backups`
