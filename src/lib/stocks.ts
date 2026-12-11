@@ -233,11 +233,20 @@ async function finnhubNews(path: string, params: Record<string, string>): Promis
     .filter((n) => n.title && n.url);
 }
 
+const simple = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+// A summary that only repeats the headline (common in wire news) adds nothing.
+function tidy(n: NewsItem): NewsItem {
+  const t = simple(n.title.replace(/\s+-\s+[^-]+$/, ""));
+  return n.summary && simple(n.summary).startsWith(t.slice(0, 60)) ? { ...n, summary: null } : n;
+}
+
 // Newest first, the same story from two places shown once.
 function mergeNews(lists: NewsItem[][], limit: number): NewsItem[] {
   const seen = new Set<string>();
   return lists
     .flat()
+    .map(tidy)
     .filter((n) => !n.time || Date.now() - n.time < 21 * 24 * 3600 * 1000) // drop stories older than 3 weeks
     .sort((a, b) => b.time - a.time)
     .filter((n) => {
@@ -257,11 +266,18 @@ export async function getMarketNews(limit = 10): Promise<NewsItem[]> {
 export async function getCompanyNews(symbol: string, name: string, limit = 12): Promise<NewsItem[]> {
   const to = new Date();
   const from = new Date(to.getTime() - 14 * 24 * HOUR * 1000);
+  const short = name.replace(/\b(inc|corp|corporation|co|ltd|plc|holdings|group|class [a-c])\b\.?/gi, "").replace(/[.,]/g, " ").trim();
   const [a, b] = await Promise.all([
     finnhubNews("/company-news", { symbol, from: isoDay(from), to: isoDay(to) }),
-    bingNews(`${name.replace(/\b(inc|corp|corporation|co|ltd|plc|class [a-c])\b\.?/gi, "").trim()} ${symbol} stock`),
+    bingNews(`${short} ${symbol} stock`),
   ]);
-  return mergeNews([a, b], limit);
+  // Finnhub's company news also lists wider market stories; keep the ones whose headline names the company.
+  const firstWord = short.split(/\s+/)[0]?.toLowerCase() ?? "";
+  const mentions = (n: NewsItem) => {
+    const text = ` ${n.title} `;
+    return new RegExp(`\\b${symbol.replace(".", "\\.")}\\b`).test(text) || (firstWord.length > 2 && text.toLowerCase().includes(firstWord));
+  };
+  return mergeNews([a.filter(mentions), b], limit);
 }
 
 // ---- Watchlist ----
