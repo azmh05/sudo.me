@@ -29,6 +29,9 @@ const TABLES = [
   "musicTrack", "musicPlaylist", "musicPlaylistItem",
 ];
 
+// Tables added after the move to SQLite: XAMPP never had them, so there is nothing to move.
+const NEW_SINCE_SQLITE = ["stockWatch"];
+
 const { PrismaClient: HubClient, Prisma } = require("@prisma/client");
 const { PrismaClient: XamppClient } = require(path.join(root, "node_modules/.prisma/xampp-client"));
 const hub = new HubClient();
@@ -36,7 +39,7 @@ const xampp = new XamppClient();
 
 // Every table in the Hub must be on the list, or something would be left behind.
 const lc = (s) => s[0].toLowerCase() + s.slice(1);
-const missing = Prisma.dmmf.datamodel.models.map((m) => lc(m.name)).filter((t) => !TABLES.includes(t));
+const missing = Prisma.dmmf.datamodel.models.map((m) => lc(m.name)).filter((t) => !TABLES.includes(t) && !NEW_SINCE_SQLITE.includes(t));
 if (missing.length) {
   say(`Move stopped: these tables aren't on the move list: ${missing.join(", ")}`);
   process.exit(1);
