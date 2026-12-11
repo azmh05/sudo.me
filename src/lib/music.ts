@@ -108,3 +108,36 @@ export async function searchYouTube(query: string): Promise<Track[]> {
   cache.set(q.toLowerCase(), { day, tracks: found });
   return found;
 }
+
+// ---- Typing suggestions ----
+// YouTube's own "as you type" words. This is a free public link that doesn't use your
+// search limit. It isn't an official API, so if it ever stops working, suggestions from
+// YouTube just won't appear (recent searches and saved songs still do).
+const suggestCache = new Map<string, string[]>();
+
+export async function youtubeSuggestions(query: string): Promise<string[]> {
+  const q = query.trim().toLowerCase().slice(0, 100);
+  if (!q) return [];
+  const hit = suggestCache.get(q);
+  if (hit) return hit;
+
+  const url = new URL("https://suggestqueries.google.com/complete/search");
+  url.search = new URLSearchParams({ client: "firefox", ds: "yt", hl: "en", ie: "utf-8", oe: "utf-8", q }).toString();
+  try {
+    const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(2500) });
+    if (!res.ok) return [];
+    let text = new TextDecoder("utf-8").decode(await res.arrayBuffer()).trim();
+    // Some answers come wrapped like  window.google.ac.h([...])
+    if (!text.startsWith("[")) text = text.slice(text.indexOf("(") + 1, text.lastIndexOf(")"));
+    const data = JSON.parse(text) as [string, (string | [string, ...unknown[]])[]];
+    const words = (Array.isArray(data?.[1]) ? data[1] : [])
+      .map((s) => (Array.isArray(s) ? s[0] : s))
+      .filter((s): s is string => typeof s === "string" && s.length > 0 && s.length <= 100)
+      .slice(0, 8);
+    if (suggestCache.size > 500) suggestCache.clear();
+    suggestCache.set(q, words);
+    return words;
+  } catch {
+    return [];
+  }
+}

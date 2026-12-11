@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui";
 import { formatDuration, thumbOf, type PlaylistView, type Track } from "@/lib/music-types";
 import { cn } from "@/lib/utils";
 import { useMusic } from "./MusicProvider";
+import { rememberSearch, SearchSuggest } from "./SearchSuggest";
 
 type Tab = "results" | "favourites" | "playlists";
 
@@ -21,11 +22,12 @@ export function MusicLibrary({ favourites, playlists, canSearch }: { favourites:
   const [openList, setOpenList] = useState<number | null>(null);
   const ownLists = playlists.filter((p) => !p.ytListId);
 
-  function onSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const text = q.trim();
+  function runSearch(raw: string) {
+    const text = raw.trim();
     if (!text) return;
+    setQ(text);
     setError(null);
+    rememberSearch(text);
     startSearch(async () => {
       const r = await searchMusic(text);
       if (r.error) return setError(r.error);
@@ -33,6 +35,11 @@ export function MusicLibrary({ favourites, playlists, canSearch }: { favourites:
       setTab("results");
     });
   }
+
+  // Every saved song once (Favourites and your own playlists), for suggestions.
+  const saved = [...favourites, ...ownLists.flatMap((p) => p.tracks)].filter(
+    (t, i, all) => all.findIndex((x) => x.videoId === t.videoId) === i,
+  );
 
   const tabs: { id: Tab; label: string; icon?: React.ReactNode }[] = [
     ...(m.results ? [{ id: "results" as Tab, label: "Results" }] : []),
@@ -44,19 +51,22 @@ export function MusicLibrary({ favourites, playlists, canSearch }: { favourites:
 
   return (
     <div className="space-y-6">
-      <form onSubmit={onSearch} autoComplete="off" className="flex gap-2.5">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" strokeWidth={1.75} />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={canSearch ? "Search a song or artist" : "Search is off: add your YouTube API key first"}
-            disabled={!canSearch}
-            className="input pl-10"
-            autoComplete="off"
-            maxLength={100}
-          />
-        </div>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          runSearch(q);
+        }}
+        autoComplete="off"
+        className="flex gap-2.5"
+      >
+        <SearchSuggest
+          value={q}
+          onChange={setQ}
+          onSearch={runSearch}
+          onPlaySaved={(t) => m.playTracks([t], 0)}
+          saved={saved}
+          disabled={!canSearch}
+        />
         <button type="submit" className="btn-primary" disabled={!canSearch || searching || !q.trim()}>
           {searching ? <Loader2 className="size-4 animate-spin" /> : "Search"}
         </button>
