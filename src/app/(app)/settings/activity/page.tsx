@@ -32,6 +32,7 @@ const ENTITY: Record<string, string> = {
   ProfilePhoto: "Profile",
   PushSubscription: "Notifications",
   NotificationPrefs: "Notifications",
+  StockWatch: "Stocks watchlist",
   Security: "Security",
 };
 

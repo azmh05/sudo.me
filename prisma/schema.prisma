@@ -598,3 +598,11 @@ model MusicPlaylistItem {
   @@unique([playlistId, trackId])
   @@index([trackId])
 }
+
+// Stocks page: US stocks you follow (prices, ratings and news come from Finnhub when you open the page).
+model StockWatch {
+  id        Int      @id @default(autoincrement())
+  symbol    String   @unique // e.g. AAPL
+  name      String
+  createdAt DateTime @default(now())
+}
