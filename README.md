@@ -133,6 +133,8 @@ Notifications are sent by the laptop, so they only go out while it's on and awak
 The **Music** page (menu: Me) plays songs from YouTube inside the Hub.
 
 - **Search** a song, click it to play. Tap the **heart** to keep it in **Favourites**.
+- While you type, the search box suggests your **recent searches**, your **saved songs**, and
+  **YouTube's suggested words**. These don't use your daily search limit; only pressing Search does.
 - **Playlists:** make your own (use the add-to-playlist button next to a song), or
   **paste a YouTube Music playlist link** (Share → Copy link). Linked playlists play straight from YouTube.
 - The **player bar** at the bottom keeps playing while you use other pages. The camera
