@@ -89,18 +89,24 @@ backup in the Hub (Settings → Export & backups).
 
 ## Moving from XAMPP (one time, if you used the MySQL version)
 
-Your data moves over with the Hub's own backup. Nothing is deleted from XAMPP.
+**It happens by itself.** Make sure XAMPP's MySQL is running (as it normally is), get the
+update, and run `scripts\windows\update-hub.cmd` (Linux: `scripts/linux/update-hub.sh`).
+It sees the old `DATABASE_URL` in `.env` and:
 
-1. **Before updating**, open the Hub → **Settings → Export & backups → Back up now**.
-2. Get the update (`git pull`, or copy it in), then run `scripts\windows\update-hub.cmd`
-   (Linux: `scripts/linux/update-hub.sh`). It creates the new, empty `data/hub.db`.
-3. Open the Hub. It asks you to create an account: use any name and password, it's
-   only for a minute.
-4. **Settings → Export & backups** → find the backup from step 1 → restore icon →
-   type **RESTORE**. You're signed out.
-5. Sign in with **your old password**. Everything is back: records, files, music, settings.
-6. Check things look right, then you can stop and uninstall XAMPP. The `DATABASE_URL` line in
-   `.env` isn't used any more and can be deleted.
+1. saves a backup of your XAMPP data first (it shows under **Settings → Export & backups**),
+2. copies everything into `data/hub.db` and checks every table arrived,
+3. turns off the `DATABASE_URL` line in `.env`, so it never runs twice.
+
+Then sign in with **your usual password**. Uploaded files stay where they are. XAMPP keeps its
+copy: once everything looks right, you can stop and uninstall XAMPP.
+
+If it says it **can't reach XAMPP's MySQL**: open XAMPP Control Panel → **Start** next to
+MySQL → run the update again. Nothing is changed until the move works. You can also run the
+move by itself with `npm run move-from-xampp`.
+
+**By hand instead** (only if the above didn't work): on the old version, **Back up now** →
+update → create a throwaway account → **Settings → Export & backups** → restore the backup
+marked **Manual** → type RESTORE → sign in with your old password.
 
 ---
 
