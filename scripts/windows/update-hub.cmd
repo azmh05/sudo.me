@@ -14,6 +14,14 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
+echo Moving your data from XAMPP (only the first time)...
+call npm run move-from-xampp
+if errorlevel 1 (
+  echo.
+  echo The Hub was not restarted. Read the message above, or send a screenshot of it.
+  pause
+  exit /b 1
+)
 echo Building... this takes a minute.
 call npm run build
 if errorlevel 1 (
