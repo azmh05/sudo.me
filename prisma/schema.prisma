@@ -7,31 +7,32 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql" // works with XAMPP's MySQL/MariaDB, and MariaDB on Linux (see scripts/linux/setup-mariadb.sh)
-  url      = env("DATABASE_URL")
+  // All data lives in one file: data/hub.db (in the project folder). No database program needed.
+  provider = "sqlite"
+  url      = "file:../data/hub.db"
 }
 
 // The single owner of this Hub. Only one row ever exists.
 model User {
-  id             Int       @id @default(autoincrement())
-  name           String    @db.VarChar(80)
-  passwordHash   String    @db.VarChar(100)
-  failedAttempts Int       @default(0)
-  lockedUntil    DateTime?
+  id              Int       @id @default(autoincrement())
+  name            String
+  passwordHash    String
+  failedAttempts  Int       @default(0)
+  lockedUntil     DateTime?
   // Bumping this logs out every device (used when the password changes).
-  sessionVersion Int       @default(1)
+  sessionVersion  Int       @default(1)
   // Lock the Hub after this many minutes without activity (0 = off).
-  idleLockMinutes Int      @default(0)
-  lastLoginAt    DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  idleLockMinutes Int       @default(0)
+  lastLoginAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 }
 
 // History of every login attempt, shown later in Settings → Security.
 model LoginLog {
   id        Int      @id @default(autoincrement())
   success   Boolean
-  userAgent String?  @db.VarChar(255)
+  userAgent String?
   createdAt DateTime @default(now())
 
   @@index([createdAt])
@@ -63,11 +64,11 @@ enum TxType {
 
 model Account {
   id             Int         @id @default(autoincrement())
-  name           String      @unique @db.VarChar(60)
+  name           String      @unique
   type           AccountType
   // Balance before your first record in the Hub. Can be negative (e.g. a card).
   openingBalance Int         @default(0)
-  note           String?     @db.VarChar(255)
+  note           String?
   archived       Boolean     @default(false)
   sortOrder      Int         @default(0)
   createdAt      DateTime    @default(now())
@@ -79,7 +80,7 @@ model Account {
 
 model Category {
   id            Int          @id @default(autoincrement())
-  name          String       @db.VarChar(60)
+  name          String
   kind          CategoryKind
   // Monthly spending limit in sen (expense categories only). Null = no budget.
   monthlyBudget Int?
@@ -96,14 +97,14 @@ model Transaction {
   id          Int       @id @default(autoincrement())
   type        TxType
   amount      Int // always positive, in sen
-  date        DateTime  @db.Date
+  date        DateTime
   accountId   Int
   account     Account   @relation("TxAccount", fields: [accountId], references: [id])
   toAccountId Int? // transfers only
   toAccount   Account?  @relation("TxToAccount", fields: [toAccountId], references: [id])
   categoryId  Int?
   category    Category? @relation(fields: [categoryId], references: [id])
-  note        String?   @db.VarChar(255)
+  note        String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
@@ -144,16 +145,16 @@ enum GoalType {
 
 model Bill {
   id          Int           @id @default(autoincrement())
-  name        String        @db.VarChar(80)
+  name        String
   amount      Int // usual amount, in sen
   frequency   BillFrequency @default(MONTHLY)
-  nextDueDate DateTime      @db.Date
+  nextDueDate DateTime
   // Day of month it's normally due, so 31st-of-month bills don't drift.
   dueDay      Int           @default(1)
   remindDays  Int           @default(7) // show on the dashboard this many days before due
   accountId   Int? // usually paid from
   categoryId  Int? // expense category used when paid
-  note        String?       @db.VarChar(255)
+  note        String?
   active      Boolean       @default(true)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
@@ -167,8 +168,8 @@ model BillPayment {
   id            Int          @id @default(autoincrement())
   billId        Int
   bill          Bill         @relation(fields: [billId], references: [id], onDelete: Cascade)
-  dueDate       DateTime     @db.Date // the due date this payment covered
-  paidDate      DateTime     @db.Date
+  dueDate       DateTime // the due date this payment covered
+  paidDate      DateTime
   amount        Int
   // The expense record created when paying (if any).
   transactionId Int?         @unique
@@ -180,14 +181,14 @@ model BillPayment {
 
 model MaintenanceItem {
   id            Int           @id @default(autoincrement())
-  name          String        @db.VarChar(80)
-  groupLabel    String?       @db.VarChar(40) // e.g. Vehicle, Home, Device
+  name          String
+  groupLabel    String? // e.g. Vehicle, Home, Device
   intervalValue Int? // e.g. 6 ...
   intervalUnit  IntervalUnit? // ... MONTH  → every 6 months
-  lastDoneDate  DateTime?     @db.Date
-  nextDueDate   DateTime?     @db.Date
+  lastDoneDate  DateTime?
+  nextDueDate   DateTime?
   remindDays    Int           @default(7)
-  note          String?       @db.VarChar(255)
+  note          String?
   active        Boolean       @default(true)
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
@@ -199,9 +200,9 @@ model MaintenanceLog {
   id            Int             @id @default(autoincrement())
   itemId        Int
   item          MaintenanceItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  doneDate      DateTime        @db.Date
+  doneDate      DateTime
   cost          Int?
-  note          String?         @db.VarChar(255)
+  note          String?
   transactionId Int?            @unique
   transaction   Transaction?    @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   createdAt     DateTime        @default(now())
@@ -212,11 +213,11 @@ model MaintenanceLog {
 // Goals are "envelopes": you record how much you've put aside for each one.
 model Goal {
   id           Int       @id @default(autoincrement())
-  name         String    @db.VarChar(80)
+  name         String
   type         GoalType  @default(SAVINGS)
   targetAmount Int
-  targetDate   DateTime? @db.Date
-  note         String?   @db.VarChar(255)
+  targetDate   DateTime?
+  note         String?
   archived     Boolean   @default(false)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -229,8 +230,8 @@ model GoalContribution {
   goalId    Int
   goal      Goal     @relation(fields: [goalId], references: [id], onDelete: Cascade)
   amount    Int // positive = added, negative = taken out
-  date      DateTime @db.Date
-  note      String?  @db.VarChar(255)
+  date      DateTime
+  note      String?
   createdAt DateTime @default(now())
 
   @@index([goalId, date])
@@ -242,11 +243,11 @@ model GoalContribution {
 
 model Vehicle {
   id           Int       @id @default(autoincrement())
-  name         String    @db.VarChar(60)
-  plate        String?   @db.VarChar(20)
+  name         String
+  plate        String?
   odometer     Int       @default(0) // latest known reading, in km
-  odometerDate DateTime? @db.Date // when that reading was entered
-  note         String?   @db.VarChar(255)
+  odometerDate DateTime? // when that reading was entered
+  note         String?
   archived     Boolean   @default(false)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -258,12 +259,12 @@ model VehicleItem {
   id           Int       @id @default(autoincrement())
   vehicleId    Int
   vehicle      Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
-  name         String    @db.VarChar(80)
+  name         String
   intervalKm   Int? // e.g. 2000 → every 2,000 km
   lastDoneKm   Int?
-  lastDoneDate DateTime? @db.Date
+  lastDoneDate DateTime?
   nextDueKm    Int?
-  note         String?   @db.VarChar(255)
+  note         String?
   active       Boolean   @default(true)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
@@ -277,10 +278,10 @@ model VehicleServiceLog {
   id            Int          @id @default(autoincrement())
   itemId        Int
   item          VehicleItem  @relation(fields: [itemId], references: [id], onDelete: Cascade)
-  doneDate      DateTime     @db.Date
+  doneDate      DateTime
   odometer      Int
   cost          Int?
-  note          String?      @db.VarChar(255)
+  note          String?
   transactionId Int?         @unique
   transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   createdAt     DateTime     @default(now())
@@ -304,15 +305,15 @@ enum RecordCategory {
 // The document number is stored encrypted; only its last 4 characters are readable.
 model PersonalRecord {
   id          Int            @id @default(autoincrement())
-  title       String         @db.VarChar(100)
+  title       String
   category    RecordCategory @default(OTHER)
-  numberEnc   String?        @db.Text
-  numberLast4 String?        @db.VarChar(4)
-  issuer      String?        @db.VarChar(100)
-  issueDate   DateTime?      @db.Date
-  expiryDate  DateTime?      @db.Date
+  numberEnc   String?
+  numberLast4 String?
+  issuer      String?
+  issueDate   DateTime?
+  expiryDate  DateTime?
   remindDays  Int            @default(30) // start reminding this many days before expiry
-  note        String?        @db.Text
+  note        String?
   createdAt   DateTime       @default(now())
   updatedAt   DateTime       @updatedAt
 
@@ -326,10 +327,10 @@ model RecordFile {
   id           Int            @id @default(autoincrement())
   recordId     Int
   record       PersonalRecord @relation(fields: [recordId], references: [id], onDelete: Cascade)
-  originalName String         @db.VarChar(255)
-  mimeType     String         @db.VarChar(50)
+  originalName String
+  mimeType     String
   size         Int
-  storageName  String         @unique @db.VarChar(64)
+  storageName  String         @unique
   createdAt    DateTime       @default(now())
 
   @@index([recordId])
@@ -343,14 +344,14 @@ model RecordFile {
 // A check-up that repeats, e.g. dental scaling every 6 months.
 model HealthCheckup {
   id            Int          @id @default(autoincrement())
-  name          String       @db.VarChar(80)
+  name          String
   intervalValue Int          @default(6)
   intervalUnit  IntervalUnit @default(MONTH)
   bookLeadDays  Int          @default(21) // start "time to book" reminders this many days before due
-  lastDoneDate  DateTime?    @db.Date
-  nextDueDate   DateTime?    @db.Date
-  place         String?      @db.VarChar(120) // usual clinic
-  note          String?      @db.VarChar(255)
+  lastDoneDate  DateTime?
+  nextDueDate   DateTime?
+  place         String? // usual clinic
+  note          String?
   active        Boolean      @default(true)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
@@ -373,17 +374,17 @@ enum AppointmentStatus {
 
 model HealthAppointment {
   id            Int               @id @default(autoincrement())
-  title         String            @db.VarChar(100)
+  title         String
   checkupId     Int?
   checkup       HealthCheckup?    @relation(fields: [checkupId], references: [id], onDelete: SetNull)
-  date          DateTime          @db.Date
-  time          String?           @db.VarChar(5)
-  place         String?           @db.VarChar(120)
+  date          DateTime
+  time          String?
+  place         String?
   bookedVia     BookedVia?
-  reference     String?           @db.VarChar(60)
-  note          String?           @db.VarChar(500) // e.g. "fast 8 hours before"
+  reference     String?
+  note          String? // e.g. "fast 8 hours before"
   status        AppointmentStatus @default(BOOKED)
-  outcome       String?           @db.Text // what the doctor said (stored encrypted when a key is set)
+  outcome       String? // what the doctor said (stored encrypted when a key is set)
   cost          Int?
   transactionId Int?              @unique
   transaction   Transaction?      @relation(fields: [transactionId], references: [id], onDelete: SetNull)
@@ -395,16 +396,16 @@ model HealthAppointment {
 
 // One row: quick health facts for clinic forms and emergencies.
 model HealthProfile {
-  id               Int      @id @default(1)
-  bloodType        String?  @db.VarChar(5)
-  allergies        String?  @db.VarChar(500)
-  medications      String?  @db.VarChar(500)
-  conditions       String?  @db.VarChar(500)
-  emergencyName     String?  @db.VarChar(80)
-  emergencyPhone    String?  @db.VarChar(30)
-  emergencyRelation String? @db.VarChar(40)
-  note             String?  @db.VarChar(500)
-  updatedAt        DateTime @updatedAt
+  id                Int      @id @default(1)
+  bloodType         String?
+  allergies         String?
+  medications       String?
+  conditions        String?
+  emergencyName     String?
+  emergencyPhone    String?
+  emergencyRelation String?
+  note              String?
+  updatedAt         DateTime @updatedAt
 }
 
 enum TaskPriority {
@@ -414,32 +415,32 @@ enum TaskPriority {
 }
 
 model Task {
-  id          Int          @id @default(autoincrement())
-  title       String       @db.VarChar(160)
-  dueDate     DateTime?    @db.Date
-  dueTime     String?      @db.VarChar(5)
-  priority    TaskPriority @default(NORMAL)
+  id            Int          @id @default(autoincrement())
+  title         String
+  dueDate       DateTime?
+  dueTime       String?
+  priority      TaskPriority @default(NORMAL)
   remindMinutes Int? // push reminder this many minutes before (needs a time); null = none
-  done        Boolean      @default(false)
-  completedAt DateTime?
-  note        String?      @db.VarChar(1000)
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  done          Boolean      @default(false)
+  completedAt   DateTime?
+  note          String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   @@index([done, dueDate])
 }
 
 model PlannerEvent {
-  id        Int      @id @default(autoincrement())
-  title     String   @db.VarChar(160)
-  date      DateTime @db.Date
-  startTime String?  @db.VarChar(5) // empty = all day
-  endTime   String?  @db.VarChar(5)
-  location  String?  @db.VarChar(160)
+  id            Int      @id @default(autoincrement())
+  title         String
+  date          DateTime
+  startTime     String? // empty = all day
+  endTime       String?
+  location      String?
   remindMinutes Int? // push reminder this many minutes before; null = none
-  note      String?  @db.VarChar(1000)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  note          String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   @@index([date])
 }
@@ -447,8 +448,8 @@ model PlannerEvent {
 // One journal entry per day. Content is stored encrypted when ENCRYPTION_KEY is set.
 model JournalEntry {
   id        Int      @id @default(autoincrement())
-  date      DateTime @unique @db.Date
-  content   String   @db.MediumText
+  date      DateTime @unique
+  content   String
   mood      Int? // 1 (rough) … 5 (great)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -457,13 +458,13 @@ model JournalEntry {
 // One row: your personal details.
 model ProfileInfo {
   id            Int       @id @default(1)
-  fullName      String?   @db.VarChar(120)
-  preferredName String?   @db.VarChar(60)
-  dateOfBirth   DateTime? @db.Date
-  phone         String?   @db.VarChar(30)
-  email         String?   @db.VarChar(120)
-  address       String?   @db.VarChar(300)
-  about         String?   @db.Text
+  fullName      String?
+  preferredName String?
+  dateOfBirth   DateTime?
+  phone         String?
+  email         String?
+  address       String?
+  about         String?
   photoId       Int? // the ProfilePhoto currently in use
   updatedAt     DateTime  @updatedAt
 }
@@ -471,9 +472,9 @@ model ProfileInfo {
 // Every profile picture you've uploaded (stored encrypted), so you can switch back.
 model ProfilePhoto {
   id          Int      @id @default(autoincrement())
-  mimeType    String   @db.VarChar(50)
+  mimeType    String
   size        Int
-  storageName String   @unique @db.VarChar(64)
+  storageName String   @unique
   createdAt   DateTime @default(now())
 }
 
@@ -488,13 +489,13 @@ enum ProfileEntryKind {
 model ProfileEntry {
   id           Int              @id @default(autoincrement())
   kind         ProfileEntryKind
-  title        String           @db.VarChar(160) // programme, role, skill, certificate, award
-  organisation String?          @db.VarChar(160) // school, company, issuer
-  detail       String?          @db.VarChar(120) // CGPA, job type, skill level, credential ID
-  startDate    DateTime?        @db.Date
-  endDate      DateTime?        @db.Date
+  title        String // programme, role, skill, certificate, award
+  organisation String? // school, company, issuer
+  detail       String? // CGPA, job type, skill level, credential ID
+  startDate    DateTime?
+  endDate      DateTime?
   current      Boolean          @default(false)
-  description  String?          @db.Text
+  description  String?
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 
@@ -507,9 +508,9 @@ model ProfileEntry {
 
 model ActivityLog {
   id        Int      @id @default(autoincrement())
-  action    String   @db.VarChar(20) // Created, Updated, Deleted …
-  entity    String   @db.VarChar(40) // model name, e.g. Bill
-  label     String   @db.VarChar(160)
+  action    String // Created, Updated, Deleted …
+  entity    String // model name, e.g. Bill
+  label     String
   createdAt DateTime @default(now())
 
   @@index([createdAt])
@@ -522,18 +523,18 @@ model ActivityLog {
 // One per device/browser where you tapped "Enable notifications".
 model PushSubscription {
   id         Int       @id @default(autoincrement())
-  endpoint   String    @unique @db.VarChar(600)
-  p256dh     String    @db.VarChar(200)
-  auth       String    @db.VarChar(100)
-  device     String    @db.VarChar(80)
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  device     String
   createdAt  DateTime  @default(now())
   lastSentAt DateTime?
 }
 
 // Small key/value store (e.g. the push "VAPID" keys, created automatically).
 model AppSetting {
-  key   String @id @db.VarChar(60)
-  value String @db.Text
+  key   String @id
+  value String
 }
 
 model NotificationPrefs {
@@ -544,7 +545,7 @@ model NotificationPrefs {
   health       Boolean  @default(true)
   planner      Boolean  @default(true)
   dailySummary Boolean  @default(true)
-  summaryTime  String   @default("08:00") @db.VarChar(5) // morning reminders go out from this time
+  summaryTime  String   @default("08:00") // morning reminders go out from this time
   overdueTasks Boolean  @default(true)
   loginAlerts  Boolean  @default(true)
   showDetails  Boolean  @default(true) // false = "You have a reminder" on the lock screen
@@ -553,7 +554,7 @@ model NotificationPrefs {
 
 // Remembers what was already sent, so nothing is sent twice.
 model NotificationSent {
-  key    String   @id @db.VarChar(120)
+  key    String   @id
   sentAt DateTime @default(now())
 
   @@index([sentAt])
@@ -564,9 +565,9 @@ model NotificationSent {
 // Search results are not saved until you heart them or add them to a playlist.
 model MusicTrack {
   id          Int                 @id @default(autoincrement())
-  videoId     String              @unique @db.VarChar(20)
-  title       String              @db.VarChar(200)
-  channel     String              @db.VarChar(120)
+  videoId     String              @unique
+  title       String
+  channel     String
   durationSec Int?
   favourite   Boolean             @default(false)
   favAt       DateTime?
@@ -580,8 +581,8 @@ model MusicTrack {
 // playlist (ytListId set: it plays straight from YouTube).
 model MusicPlaylist {
   id        Int                 @id @default(autoincrement())
-  name      String              @db.VarChar(80)
-  ytListId  String?             @db.VarChar(64)
+  name      String
+  ytListId  String?
   createdAt DateTime            @default(now())
   items     MusicPlaylistItem[]
 }

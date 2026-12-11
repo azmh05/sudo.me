@@ -1,11 +1,12 @@
 # My Personal Hub
 
 Private, all-in-one manager for personal info, records and finances.
-Runs on your own Windows laptop with XAMPP MySQL, or on Linux with MariaDB. Currency: RM.
+Runs on your own Windows or Linux laptop. No XAMPP or database program needed:
+all data is kept in one file, `data/hub.db`. Currency: RM.
 
 **Name:** change it in `src/lib/config.ts`.
 
-**Stack:** Next.js 15 · TypeScript · Tailwind CSS 4 · Prisma · MySQL (XAMPP)
+**Stack:** Next.js 15 · TypeScript · Tailwind CSS 4 · Prisma · SQLite
 
 ---
 
@@ -15,30 +16,27 @@ Runs on your own Windows laptop with XAMPP MySQL, or on Linux with MariaDB. Curr
 Unzip `my-personal-hub` somewhere simple, for example `C:\Projects\my-personal-hub`.
 Open that folder in VS Code (File → Open Folder).
 
-### 2. Start MySQL
-Open XAMPP Control Panel → click **Start** next to MySQL (it should show port 3306).
+### 2. Create your `.env` file
+In VS Code, copy `.env.example` and rename the copy to `.env`. Then fill in two secrets.
+For each one, open the VS Code terminal (Terminal → New Terminal), run this and paste the
+long result between the quotes:
+```
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+1. **AUTH_SECRET** — signs your login.
+2. **ENCRYPTION_KEY** — a different one; encrypts document numbers and uploads.
+   Write it down somewhere safe (see "Records" below).
 
-### 3. Create your `.env` file
-In VS Code, copy `.env.example` and rename the copy to `.env`. Then:
-
-1. **DATABASE_URL** — replace `YourStrongPassword` with your MySQL root password.
-   If you haven't set one yet, use `mysql://root:@localhost:3306/personal_hub`
-   for now (set a password soon).
-2. **AUTH_SECRET** — open the VS Code terminal (Terminal → New Terminal) and run:
-   ```
-   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-   ```
-   Paste the long result between the quotes.
-
-### 4. Install and create the database
+### 3. Install and create the database
 In the VS Code terminal:
 ```
 npm install
-npx prisma migrate dev --name init
+npx prisma generate
+npx prisma migrate deploy
 ```
-The second command creates the `personal_hub` database and its tables.
+The last command creates `data/hub.db` with all its tables. Nothing else to install.
 
-### 5. Run it
+### 4. Run it
 ```
 npm run dev
 ```
@@ -49,31 +47,25 @@ name and password — that becomes the only account.
 
 ## First-time setup (Linux)
 
-Works on Ubuntu, Mint, Debian, Fedora, Arch/CachyOS and similar. Uses MariaDB (the same
-database XAMPP has inside) instead of XAMPP. Run the commands in a terminal, in the project folder.
+Works on Ubuntu, Mint, Debian, Fedora, Arch/CachyOS and similar. Run the commands in a
+terminal.
 
-1. **Install Node.js 20 or newer, git and MariaDB:**
-   - Ubuntu / Mint / Debian: `sudo apt install nodejs npm git mariadb-server`
+1. **Install Node.js 20 or newer and git:**
+   - Ubuntu / Mint / Debian: `sudo apt install nodejs npm git`
      (if `node -v` shows below 20, install Node from nodejs.org instead)
-   - Fedora: `sudo dnf install nodejs git mariadb-server`
-   - Arch / CachyOS / Manjaro: `sudo pacman -S nodejs npm git mariadb`
+   - Fedora: `sudo dnf install nodejs git`
+   - Arch / CachyOS / Manjaro: `sudo pacman -S nodejs npm git`
 2. **Get the project:** `git clone https://github.com/azmh05/sudo.me.git && cd sudo.me`
-3. **Set up the database** (asks for your password once):
-   ```
-   scripts/linux/setup-mariadb.sh
-   ```
-   It makes table names ignore upper/lower case (like MySQL on Windows; without it the
-   database step below fails on Linux), starts MariaDB at boot, creates the `personal_hub`
-   database with its own login, and writes `DATABASE_URL` into `.env` for you.
-4. **Finish `.env`:** fill in `AUTH_SECRET` and `ENCRYPTION_KEY` as in Windows step 3.
-5. **Install and create the tables:**
+3. **`.env`:** `cp .env.example .env`, then fill in `AUTH_SECRET` and `ENCRYPTION_KEY`
+   as in Windows step 2.
+4. **Install and create the database:**
    ```
    npm install
    npx prisma generate
    npx prisma migrate deploy
    ```
-6. **Run it:** `npm run dev`, then open http://localhost:3000.
-7. **Auto-start** (instead of Windows Step 7 A–B): stop `npm run dev` (Ctrl + C), then run once:
+5. **Run it:** `npm run dev`, then open http://localhost:3000.
+6. **Auto-start** (instead of Windows Step 7 B): stop `npm run dev` (Ctrl + C), then run once:
    ```
    scripts/linux/setup-autostart.sh
    ```
@@ -89,9 +81,26 @@ database XAMPP has inside) instead of XAMPP. Run the commands in a terminal, in 
 
 Check it's running: `systemctl --user status sudo-me`. Logs are in the `logs` folder.
 
-**Moving from Windows to Linux:** make a backup on Windows (Settings → Export & backups),
-copy the `backups` folder and `.env` (keep the same `ENCRYPTION_KEY`), set up Linux as above,
-then restore the backup in the Hub. Keep the new `DATABASE_URL` that setup-mariadb.sh wrote.
+**Moving to another laptop (Windows or Linux):** copy the `backups` folder and `.env`
+(keep the same `ENCRYPTION_KEY`), set up the new laptop as above, then restore the newest
+backup in the Hub (Settings → Export & backups).
+
+---
+
+## Moving from XAMPP (one time, if you used the MySQL version)
+
+Your data moves over with the Hub's own backup. Nothing is deleted from XAMPP.
+
+1. **Before updating**, open the Hub → **Settings → Export & backups → Back up now**.
+2. Get the update (`git pull`, or copy it in), then run `scripts\windows\update-hub.cmd`
+   (Linux: `scripts/linux/update-hub.sh`). It creates the new, empty `data/hub.db`.
+3. Open the Hub. It asks you to create an account: use any name and password, it's
+   only for a minute.
+4. **Settings → Export & backups** → find the backup from step 1 → restore icon →
+   type **RESTORE**. You're signed out.
+5. Sign in with **your old password**. Everything is back: records, files, music, settings.
+6. Check things look right, then you can stop and uninstall XAMPP. The `DATABASE_URL` line in
+   `.env` isn't used any more and can be deleted.
 
 ---
 
@@ -113,29 +122,29 @@ Auto-start (no terminal needed) and phone access are set up in Step 6.
    (Your `.env`, database and `node_modules` aren't touched.)
 3. In the VS Code terminal, update the database:
    ```
-   npx prisma migrate dev --name <name given in the update notes>
+   npm install
+   npx prisma migrate deploy
    ```
-4. Start again with `npm run dev`.
+4. Start again with `npm run dev`. (With auto-start set up, just run `update-hub.cmd`:
+   it does steps 1, 3 and 4 for you.)
 
 ## Daily use: auto-start, phone access & notifications (Step 7)
 
-### A. Start MySQL automatically
-1. Close XAMPP. Right-click **XAMPP Control Panel** → **Run as administrator**.
-2. Tick the **Service** box next to **MySQL** → **Yes**. MySQL now starts with Windows.
+### A. (No longer needed: there's no MySQL to start)
 
 ### B. Start everything automatically at sign-in
 1. Stop `npm run dev` if it's running (Ctrl + C), then run `npm run build` once.
 2. In `scripts\windows`, double-click **setup-autostart.cmd** → click **Yes** to allow admin.
-3. It sets MySQL to start with Windows, creates a "sudo.me" startup task, removes the old
-   Startup-folder shortcut, and starts the Hub. Done.
+3. It creates a "sudo.me" startup task, removes the old Startup-folder shortcut,
+   and starts the Hub. Done.
 
 From now on: turn on the laptop → sign in → wait ~30 seconds → open sudo.me.
 
 | Script (in `scripts\windows`) | Use it when |
 |---|---|
-| `update-hub.cmd` | After copying in an update (rebuilds + restarts) |
+| `update-hub.cmd` | After copying in an update (installs, updates the database, rebuilds, restarts) |
 | `stop-hub.cmd` | You want to stop the Hub, e.g. before using `npm run dev` |
-| `autostart.ps1` | Start MySQL + Hub by hand (right-click → Run with PowerShell) |
+| `autostart.ps1` | Start the Hub by hand (right-click → Run with PowerShell) |
 
 Logs are in the `logs` folder if something goes wrong.
 
@@ -226,14 +235,15 @@ from `.env`. Uploaded files are saved in the `storage/records` folder.
 
 - **Write the key down somewhere safe.** If it's lost or changed, saved numbers
   and files can't be opened again.
-- A complete backup = the MySQL database **+** the `storage` folder **+** your `.env`.
+- A complete backup = the `data` folder (`hub.db`) **+** the `storage` folder **+** your `.env`.
+  (The Hub's own backups in `backups` already hold the data and the files.)
 
 ## Troubleshooting
 
-- **`Can't reach database server`** — MySQL isn't started in XAMPP, or the
-  password in `.env` is wrong. On Linux: `sudo systemctl start mariadb`.
-- **Linux: `Table '...' doesn't exist` while running `prisma migrate`** — MariaDB is
-  case-sensitive. Run `scripts/linux/setup-mariadb.sh` (before any tables were made).
+- **`The table ... does not exist`** — the database wasn't created yet. Run
+  `npx prisma migrate deploy`.
+- **`database is locked`** — another copy of the Hub (or `npm run db:studio`) is
+  writing at the same moment. Close the extra one and try again.
 - **`AUTH_SECRET is missing`** — `.env` wasn't created, or the secret is shorter
   than 32 characters.
 - **Port 3000 already in use** — close the other terminal running `npm run dev`.

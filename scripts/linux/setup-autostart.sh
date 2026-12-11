@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run ONCE. Makes sudo.me start by itself every time the laptop turns on
-# (a systemd user service named "sudo-me"). MySQL/MariaDB is set up by setup-mariadb.sh.
+# (a systemd user service named "sudo-me").
 set -eu
 project="$(cd "$(dirname "$0")/../.." && pwd)"
 unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
