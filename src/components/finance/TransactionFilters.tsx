@@ -23,8 +23,8 @@ export function TransactionFilters({
   const cats = values.type === "INCOME" || values.type === "EXPENSE" ? categories.filter((c) => c.kind === values.type) : categories;
 
   return (
-    <form action="/finance/transactions" autoComplete="off" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 @3xl:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
-      <div className="relative col-span-2 sm:col-span-3 @3xl:col-span-1">
+    <form action="/finance/transactions" autoComplete="off" className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-3 @3xl:grid-cols-4 @4xl:grid-cols-[1.4fr_1fr_1fr_1fr_1fr]">
+      <div className="relative col-span-2 sm:col-span-3 @3xl:col-span-4 @4xl:col-span-1">
         <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" strokeWidth={1.75} />
         <input name="q" autoComplete="off" defaultValue={values.q} placeholder="Search notes or categories" className="input h-10 pl-10 text-[14px]" />
       </div>
@@ -54,7 +54,7 @@ export function TransactionFilters({
       {hasFilters && (
         <Link
           href={`/finance/transactions${values.month !== months[0]?.key ? `?month=${values.month}` : ""}`}
-          className="col-span-2 inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink sm:col-span-3 @3xl:col-span-5"
+          className="col-span-2 inline-flex items-center gap-1 text-[13px] text-muted hover:text-ink sm:col-span-3 @3xl:col-span-4 @4xl:col-span-5"
         >
           <X className="size-3.5" /> Clear filters
         </Link>
