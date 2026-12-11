@@ -72,7 +72,7 @@ export default async function FinanceOverview({
         </div>
       </section>
 
-      <section className="mt-4 grid grid-cols-1 gap-4 @3xl:grid-cols-2">
+      <section className="mt-4 grid grid-cols-1 items-start gap-4 @3xl:grid-cols-2">
         <div className="card">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 className="font-serif text-[19px] leading-tight">Accounts</h2>
