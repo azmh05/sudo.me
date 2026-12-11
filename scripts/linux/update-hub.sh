@@ -10,6 +10,8 @@ npm install || exit 1
 npx prisma generate || exit 1          # also needed when npm is set to skip install scripts
 echo "Updating the database..."
 npx prisma migrate deploy || { echo; echo "Database update failed - the Hub was not restarted."; exit 1; }
+echo "Moving your data from XAMPP (only the first time)..."
+npm run move-from-xampp || { echo; echo "The Hub was not restarted. Read the message above."; exit 1; }
 echo "Building... this takes a minute."
 if ! npm run build; then
   echo; echo "Build failed - the Hub was not restarted. Send a screenshot of the error above."; exit 1
