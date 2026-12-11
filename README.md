@@ -50,9 +50,9 @@ name and password — that becomes the only account.
 Works on Ubuntu, Mint, Debian, Fedora, Arch/CachyOS and similar. Run the commands in a
 terminal.
 
-1. **Install Node.js 20 or newer and git:**
+1. **Install Node.js 20.9 or newer and git:**
    - Ubuntu / Mint / Debian: `sudo apt install nodejs npm git`
-     (if `node -v` shows below 20, install Node from nodejs.org instead)
+     (if `node -v` shows below 20.9, install Node from nodejs.org instead)
    - Fedora: `sudo dnf install nodejs git`
    - Arch / CachyOS / Manjaro: `sudo pacman -S nodejs npm git`
 2. **Get the project:** `git clone https://github.com/azmh05/sudo.me.git && cd sudo.me`
@@ -92,7 +92,7 @@ backup in the Hub (Settings → Export & backups).
 Works on macOS 13 (Ventura) or newer, Apple silicon or Intel. Run the commands in **Terminal**
 (Applications → Utilities → Terminal).
 
-1. **Install Node.js 20 or newer:** download the macOS installer from **nodejs.org** (LTS) and
+1. **Install Node.js 20.9 or newer:** download the macOS installer from **nodejs.org** (LTS) and
    open it. Check with `node -v`. Git comes with the Apple command line tools: the first time
    you type `git`, macOS offers to install them. Click **Install**.
 2. **Get the project:** `git clone https://github.com/azmh05/sudo.me.git && cd sudo.me`
