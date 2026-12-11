@@ -1,0 +1,110 @@
+// Music: reading your saved songs and playlists, and searching YouTube.
+import { db } from "./db";
+import type { PlaylistView, Track } from "./music-types";
+
+const toTrack = (t: { videoId: string; title: string; channel: string; durationSec: number | null }): Track => ({
+  videoId: t.videoId,
+  title: t.title,
+  channel: t.channel,
+  durationSec: t.durationSec,
+});
+
+export async function getMusicLibrary(): Promise<{ favourites: Track[]; playlists: PlaylistView[] }> {
+  const [favs, lists] = await Promise.all([
+    db.musicTrack.findMany({ where: { favourite: true }, orderBy: { favAt: "desc" } }),
+    db.musicPlaylist.findMany({
+      orderBy: { createdAt: "asc" },
+      include: { items: { orderBy: { addedAt: "asc" }, include: { track: true } } },
+    }),
+  ]);
+  return {
+    favourites: favs.map(toTrack),
+    playlists: lists.map((p) => ({ id: p.id, name: p.name, ytListId: p.ytListId, tracks: p.items.map((i) => toTrack(i.track)) })),
+  };
+}
+
+export async function getFavouriteIds(): Promise<string[]> {
+  const rows = await db.musicTrack.findMany({ where: { favourite: true }, select: { videoId: true } });
+  return rows.map((r) => r.videoId);
+}
+
+export const hasYouTubeKey = () => Boolean(process.env.YOUTUBE_API_KEY?.trim());
+
+// ---- YouTube search ----
+// One search costs 100 of the 10,000 free daily "units" (about 100 searches a day),
+// so the same words searched again today come from this memory instead.
+const cache = new Map<string, { day: string; tracks: Track[] }>();
+
+function decodeEntities(s: string) {
+  return s
+    .replace(/&amp;/g, "&")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#039;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
+}
+
+// "PT1H2M5S" -> 3725
+function isoDuration(iso: string | undefined): number | null {
+  const m = iso?.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);
+  if (!m) return null;
+  return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+}
+
+export class SearchError extends Error {}
+
+export async function searchYouTube(query: string): Promise<Track[]> {
+  const key = process.env.YOUTUBE_API_KEY?.trim();
+  if (!key) throw new SearchError("Search needs a YouTube API key. See README.md, section \"Music: YouTube API key\".");
+
+  const q = query.trim().replace(/\s+/g, " ").slice(0, 100);
+  const day = new Date().toISOString().slice(0, 10);
+  const hit = cache.get(q.toLowerCase());
+  if (hit && hit.day === day) return hit.tracks;
+
+  const search = new URL("https://www.googleapis.com/youtube/v3/search");
+  search.search = new URLSearchParams({
+    part: "snippet",
+    type: "video",
+    videoEmbeddable: "true", // only songs that are allowed to play outside YouTube
+    maxResults: "15",
+    q,
+    key,
+  }).toString();
+
+  const res = await fetch(search, { cache: "no-store" });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: { errors?: { reason?: string }[] } } | null;
+    const reason = body?.error?.errors?.[0]?.reason;
+    if (reason === "quotaExceeded") throw new SearchError("You've used today's free searches. Favourites and playlists still play. Search works again after 3 to 4 PM (Malaysia time).");
+    if (res.status === 400 || res.status === 403) throw new SearchError("YouTube didn't accept the API key. Check YOUTUBE_API_KEY in your .env file.");
+    throw new SearchError("YouTube search isn't working right now. Try again later.");
+  }
+  const data = (await res.json()) as {
+    items?: { id?: { videoId?: string }; snippet?: { title?: string; channelTitle?: string } }[];
+  };
+  const found = (data.items ?? [])
+    .filter((i) => i.id?.videoId)
+    .map((i) => ({
+      videoId: i.id!.videoId!,
+      title: decodeEntities(i.snippet?.title ?? "Untitled").slice(0, 200),
+      channel: decodeEntities(i.snippet?.channelTitle ?? "").replace(/ - Topic$/, "").slice(0, 120),
+      durationSec: null as number | null,
+    }));
+
+  // Song lengths (costs only 1 unit).
+  if (found.length) {
+    const vids = new URL("https://www.googleapis.com/youtube/v3/videos");
+    vids.search = new URLSearchParams({ part: "contentDetails", id: found.map((t) => t.videoId).join(","), key }).toString();
+    const r = await fetch(vids, { cache: "no-store" }).catch(() => null);
+    if (r?.ok) {
+      const d = (await r.json()) as { items?: { id: string; contentDetails?: { duration?: string } }[] };
+      const len = new Map((d.items ?? []).map((v) => [v.id, isoDuration(v.contentDetails?.duration)]));
+      for (const t of found) t.durationSec = len.get(t.videoId) ?? null;
+    }
+  }
+
+  if (cache.size > 200) cache.clear();
+  cache.set(q.toLowerCase(), { day, tracks: found });
+  return found;
+}

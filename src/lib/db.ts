@@ -1,7 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 
 // Models that aren't recorded in the activity log.
-const NOT_LOGGED = new Set(["User", "LoginLog", "ActivityLog", "AppSetting", "NotificationSent"]);
+const NOT_LOGGED = new Set(["User", "LoginLog", "ActivityLog", "AppSetting", "NotificationSent", "MusicTrack", "MusicPlaylistItem"]);
 
 type Row = Record<string, unknown>;
 

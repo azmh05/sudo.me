@@ -1,0 +1,35 @@
+// Music: shared types and small helpers, safe in both server and browser code.
+
+export type Track = { videoId: string; title: string; channel: string; durationSec: number | null };
+export type PlaylistView = { id: number; name: string; ytListId: string | null; tracks: Track[] };
+
+export const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+const LIST_ID = /^[A-Za-z0-9_-]{10,64}$/;
+
+// Gets the playlist id from a YouTube or YouTube Music link, e.g.
+// https://music.youtube.com/playlist?list=PLxxxx  or  https://www.youtube.com/watch?v=...&list=PLxxxx
+// A bare id (PLxxxx) also works.
+export function parseListId(input: string): string | null {
+  const text = input.trim();
+  if (LIST_ID.test(text) && !text.includes("/")) return text;
+  try {
+    const url = new URL(text);
+    if (!/(^|\.)youtube\.com$|(^|\.)youtu\.be$/.test(url.hostname)) return null;
+    const id = url.searchParams.get("list");
+    return id && LIST_ID.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+// 225 -> "3:45", 3725 -> "1:02:05"
+export function formatDuration(sec: number | null | undefined) {
+  if (sec == null || !Number.isFinite(sec) || sec < 0) return "";
+  const s = Math.floor(sec % 60);
+  const m = Math.floor((sec / 60) % 60);
+  const h = Math.floor(sec / 3600);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+export const thumbOf = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;

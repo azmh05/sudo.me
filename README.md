@@ -128,6 +128,35 @@ Notifications are sent by the laptop, so they only go out while it's on and awak
 - Light and dark mode: the moon/sun button next to your name.
 - Fonts (Crimson Text and DM Sans) are bundled in `src/app/fonts`, so nothing loads from the internet.
 
+## Music
+
+The **Music** page (menu: Me) plays songs from YouTube inside the Hub.
+
+- **Search** a song, click it to play. Tap the **heart** to keep it in **Favourites**.
+- **Playlists:** make your own (use the add-to-playlist button next to a song), or
+  **paste a YouTube Music playlist link** (Share → Copy link). Linked playlists play straight from YouTube.
+- The **player bar** at the bottom keeps playing while you use other pages. The camera
+  button shows the video; ✕ stops the music. A full page reload (F5) stops the music.
+- No YouTube Premium needed. Brave Shields blocks the ads.
+- Some songs don't allow playing outside YouTube. Search hides most of them; if one
+  still can't play, the Hub skips to the next song.
+
+### Music: YouTube API key
+
+Search needs a free key from Google (about 100 searches a day; playing songs doesn't use it).
+
+1. Open https://console.cloud.google.com and sign in with your Google account.
+2. At the top, click the project menu → **New project** → name it `sudo-me` → **Create**.
+   Make sure the new project is selected.
+3. Open https://console.cloud.google.com/apis/library/youtube.googleapis.com and click **Enable**.
+4. Go to **APIs & Services → Credentials → + Create credentials → API key**. Copy the key.
+5. (Recommended) Click the key → **API restrictions → Restrict key → YouTube Data API v3** → **Save**.
+6. Open `.env` in VS Code and add a line (use your own key):
+   `YOUTUBE_API_KEY="AIza..."`
+7. Run `scripts\windows\update-hub.cmd`.
+
+No credit card is needed. Keep the key private, like the other values in `.env`.
+
 ## Backups
 
 - A backup is made **automatically once a day** (newest 14 kept) in the `backups`

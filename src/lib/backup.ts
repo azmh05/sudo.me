@@ -22,6 +22,7 @@ export const TABLES = [
   "healthCheckup", "healthAppointment", "healthProfile", "task", "plannerEvent",
   "journalEntry", "profilePhoto", "profileInfo", "profileEntry",
   "pushSubscription", "appSetting", "notificationPrefs", "notificationSent",
+  "musicTrack", "musicPlaylist", "musicPlaylistItem",
 ] as const;
 
 type Delegate = {
