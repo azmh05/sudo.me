@@ -1,6 +1,6 @@
 import { SignJWT, jwtVerify } from "jose";
 
-// This file must stay free of database code: it also runs in middleware.
+// This file must stay free of database code: it also runs in src/proxy.ts (the sign-in gate).
 
 export const SESSION_COOKIE = "hub_session";
 export const SESSION_HOURS = 12;
