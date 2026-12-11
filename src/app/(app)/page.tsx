@@ -178,7 +178,7 @@ export default async function DashboardPage() {
       {/* Recent records and goals */}
       <section className="mt-12 grid grid-cols-1 gap-5 @3xl:grid-cols-[1.4fr_1fr]">
         <div>
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex min-h-11 items-center justify-between">
             <h2 className="title-section">Recent activity</h2>
             <AddRecordButton accounts={accountOptions} categories={categoryOptions} className="h-9 px-3 text-[14px]" />
           </div>
@@ -199,7 +199,7 @@ export default async function DashboardPage() {
         </div>
 
         <div>
-          <div className="mb-4 flex items-baseline justify-between">
+          <div className="mb-4 flex min-h-11 items-center justify-between">
             <h2 className="title-section">Goals</h2>
             <Link href="/goals" className="text-[13px] text-muted hover:text-ink">All →</Link>
           </div>
