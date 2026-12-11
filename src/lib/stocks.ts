@@ -22,8 +22,10 @@ async function finnhub<T>(path: string, params: Record<string, string>, fresh: n
   let res: Response;
   try {
     // The key goes in a header so it never appears in a web address or log.
-    res = await fetch(url, { headers: { "X-Finnhub-Token": key }, next: { revalidate: fresh } });
-  } catch {
+    // Finnhub sometimes doesn't answer at all; give up after 10 seconds instead of waiting forever.
+    res = await fetch(url, { headers: { "X-Finnhub-Token": key }, next: { revalidate: fresh }, signal: AbortSignal.timeout(10_000) });
+  } catch (e) {
+    if (e instanceof Error && e.name === "TimeoutError") throw new StockError("Finnhub isn't answering right now. Try again in a minute.");
     throw new StockError("Can't reach Finnhub. Check the laptop's internet connection.");
   }
   if (res.status === 401 || res.status === 403) throw new StockError("Finnhub didn't accept the key. Check FINNHUB_API_KEY in your .env file.");
@@ -204,7 +206,7 @@ function unwrapBing(link: string): string | null {
 
 async function bingNews(query: string): Promise<NewsItem[]> {
   const url = `https://www.bing.com/news/search?${new URLSearchParams({ q: query, format: "rss", setlang: "en-US" })}`;
-  const xml = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (sudo.me personal hub)" }, next: { revalidate: 30 * MIN } })
+  const xml = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (sudo.me personal hub)" }, next: { revalidate: 30 * MIN }, signal: AbortSignal.timeout(10_000) })
     .then((r) => (r.ok ? r.text() : ""))
     .catch(() => "");
   const tag = (item: string, name: string) => decode(item.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`))?.[1] ?? "");
