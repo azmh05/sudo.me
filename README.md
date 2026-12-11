@@ -1,7 +1,7 @@
 # My Personal Hub
 
 Private, all-in-one manager for personal info, records and finances.
-Runs on your own Windows or Linux laptop. No XAMPP or database program needed:
+Runs on your own Windows, Mac or Linux laptop. No XAMPP or database program needed:
 all data is kept in one file, `data/hub.db`. Currency: RM.
 
 **Name:** change it in `src/lib/config.ts`.
@@ -81,9 +81,52 @@ terminal.
 
 Check it's running: `systemctl --user status sudo-me`. Logs are in the `logs` folder.
 
-**Moving to another laptop (Windows or Linux):** copy the `backups` folder and `.env`
+**Moving to another laptop (Windows, Mac or Linux):** copy the `backups` folder and `.env`
 (keep the same `ENCRYPTION_KEY`), set up the new laptop as above, then restore the newest
 backup in the Hub (Settings → Export & backups).
+
+---
+
+## First-time setup (Mac)
+
+Works on macOS 13 (Ventura) or newer, Apple silicon or Intel. Run the commands in **Terminal**
+(Applications → Utilities → Terminal).
+
+1. **Install Node.js 20 or newer:** download the macOS installer from **nodejs.org** (LTS) and
+   open it. Check with `node -v`. Git comes with the Apple command line tools: the first time
+   you type `git`, macOS offers to install them. Click **Install**.
+2. **Get the project:** `git clone https://github.com/azmh05/sudo.me.git && cd sudo.me`
+3. **`.env`:** `cp .env.example .env`, then `open -e .env` and fill in `AUTH_SECRET` and
+   `ENCRYPTION_KEY` as in Windows step 2.
+4. **Install and create the database:**
+   ```
+   npm install
+   npx prisma generate
+   npx prisma migrate deploy
+   ```
+5. **Run it:** `npm run dev`, then open http://localhost:3000.
+6. **Auto-start** (instead of Windows Step 7 B): stop `npm run dev` (Ctrl + C), then run once:
+   ```
+   scripts/mac/setup-autostart.sh
+   ```
+   It makes a launch agent that starts the Hub every time you log in to the Mac (no
+   administrator password needed).
+   Phone access (Tailscale), the app install and notifications work the same as on Windows
+   (Step 7 C–E). In C, install Tailscale from tailscale.com/download, then run
+   `tailscale serve --bg 3000` (if `tailscale` isn't found, use
+   `/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 3000`).
+
+| Script (in `scripts/mac`) | Use it when |
+|---|---|
+| `update-hub.sh` | After `git pull` or copying in an update (installs, updates the database, rebuilds, restarts) |
+| `stop-hub.sh` | You want to stop the Hub, e.g. before using `npm run dev` (it starts again at your next login) |
+| `start-hub.sh` | Start the Hub by hand without the agent |
+
+Check it's running: `launchctl print gui/$(id -u)/me.sudo.hub | grep state`. Logs are in the `logs` folder.
+
+**A Mac that's asleep can't answer your phone.** To keep it reachable, plug it in and turn on
+System Settings → Battery → Options → **Prevent automatic sleeping on power adapter when the
+display is off** (desktop Macs: System Settings → Energy).
 
 ---
 
