@@ -3,6 +3,7 @@ import {
   FolderLock,
   HeartPulse,
   LayoutDashboard,
+  Music,
   Receipt,
   Settings,
   Target,
@@ -37,6 +38,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/records", label: "Records", icon: FolderLock },
       { href: "/profile", label: "Profile", icon: UserRound },
+      { href: "/music", label: "Music", icon: Music },
     ],
   },
 ];

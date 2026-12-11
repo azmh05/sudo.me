@@ -558,3 +558,42 @@ model NotificationSent {
 
   @@index([sentAt])
 }
+
+// ---------- Music ----------
+// A YouTube song you kept (a favourite, or one added to a playlist).
+// Search results are not saved until you heart them or add them to a playlist.
+model MusicTrack {
+  id          Int                 @id @default(autoincrement())
+  videoId     String              @unique @db.VarChar(20)
+  title       String              @db.VarChar(200)
+  channel     String              @db.VarChar(120)
+  durationSec Int?
+  favourite   Boolean             @default(false)
+  favAt       DateTime?
+  createdAt   DateTime            @default(now())
+  items       MusicPlaylistItem[]
+
+  @@index([favourite, favAt])
+}
+
+// Your own playlist (songs added here), or a linked YouTube / YouTube Music
+// playlist (ytListId set: it plays straight from YouTube).
+model MusicPlaylist {
+  id        Int                 @id @default(autoincrement())
+  name      String              @db.VarChar(80)
+  ytListId  String?             @db.VarChar(64)
+  createdAt DateTime            @default(now())
+  items     MusicPlaylistItem[]
+}
+
+model MusicPlaylistItem {
+  id         Int           @id @default(autoincrement())
+  playlistId Int
+  trackId    Int
+  addedAt    DateTime      @default(now())
+  playlist   MusicPlaylist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  track      MusicTrack    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+
+  @@unique([playlistId, trackId])
+  @@index([trackId])
+}
