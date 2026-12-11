@@ -123,7 +123,7 @@ function GoalCard({ goal: g, onEdit, onAdd }: { goal: GoalRow; onEdit: () => voi
         </span>
       </button>
 
-      <div className="mt-5">
+      <div className="mb-4 mt-5">
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-[20px] font-semibold tracking-tight tabular-nums">{formatRM(g.saved)}</span>
           <span className="text-[13px] tabular-nums text-muted">of {formatRM(g.targetAmount)}</span>
