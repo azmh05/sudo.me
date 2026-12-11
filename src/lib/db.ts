@@ -93,7 +93,7 @@ function createClients() {
 }
 
 // Reuse one client during development so hot reload doesn't open
-// a new MySQL connection every time a file is saved.
+// a new database connection every time a file is saved.
 const globalForPrisma = globalThis as unknown as { prismaClients?: ReturnType<typeof createClients> };
 const clients = globalForPrisma.prismaClients ?? createClients();
 if (process.env.NODE_ENV !== "production") globalForPrisma.prismaClients = clients;
