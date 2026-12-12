@@ -33,3 +33,20 @@ export function formatDuration(sec: number | null | undefined) {
 }
 
 export const thumbOf = (videoId: string) => `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
+
+// Tidies a YouTube video name into song + singer (a best guess):
+//   "Lynda Moymoy - Gadis Bukan Perawan (Official Music Video)"  ->  song "Gadis Bukan Perawan", artist "Lynda Moymoy"
+// If there's no "Singer - Song" pattern, the channel name is used as the singer.
+const NOISE =
+  /\s*[([](?:[^)\]]*\b(?:official|lyrics?|lirik|letra|audio|video|mv|m\/v|visuali[sz]er|hd|4k|hq|remaster(?:ed)?|clip)\b[^)\]]*)[)\]]/gi;
+export function tidySong(title: string, channel: string): { song: string; artist: string } {
+  let t = title.replace(NOISE, "").replace(/\s*\|.*$/, "").replace(/\s{2,}/g, " ").trim();
+  let artist = channel.replace(/\s*(?:VEVO|- Topic|Official|Music|Records|Channel)\s*$/i, "").trim() || channel;
+  const m = t.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (m) {
+    artist = m[1].trim();
+    t = m[2].trim();
+  }
+  t = t.replace(/^["“'](.+)["”']$/, "$1");
+  return { song: t || title, artist };
+}

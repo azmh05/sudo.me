@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { searchYouTube, SearchError, youtubeSuggestions } from "@/lib/music";
+import { findLyrics, searchYouTube, SearchError, youtubeSuggestions, type Lyrics } from "@/lib/music";
 import { parseListId, VIDEO_ID, type Track } from "@/lib/music-types";
 import type { ActionResult } from "@/lib/types";
 
@@ -47,6 +47,22 @@ export async function searchMusic(query: string): Promise<{ tracks?: Track[]; er
 export async function suggestMusic(query: string): Promise<string[]> {
   await requireUser();
   return youtubeSuggestions(String(query ?? ""));
+}
+
+// Lyrics for the song pop-up. Null = no lyrics found.
+export async function getLyrics(song: string, artist: string, durationSec: number | null): Promise<Lyrics | null> {
+  await requireUser();
+  const s = String(song ?? "").trim().slice(0, 200);
+  const a = String(artist ?? "").trim().slice(0, 120);
+  if (!s) return null;
+  const d = Number(durationSec);
+  return findLyrics(s, a, Number.isFinite(d) && d > 0 ? Math.round(d) : null).catch(() => null);
+}
+
+// Your own playlists (not linked YouTube ones), for "Add to playlist" in the song pop-up.
+export async function listOwnPlaylists(): Promise<{ id: number; name: string }[]> {
+  await requireUser();
+  return db.musicPlaylist.findMany({ where: { ytListId: null }, orderBy: { createdAt: "asc" }, select: { id: true, name: true } });
 }
 
 export async function setFavourite(track: Track, favourite: boolean): Promise<ActionResult> {

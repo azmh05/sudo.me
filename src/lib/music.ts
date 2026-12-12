@@ -141,3 +141,56 @@ export async function youtubeSuggestions(query: string): Promise<string[]> {
     return [];
   }
 }
+
+// ---- Lyrics ----
+// From LRCLIB (lrclib.net): free, no key. Popular songs usually have lyrics; some don't.
+export type Lyrics = { synced: { at: number; line: string }[] | null; plain: string | null };
+type LrcRow = { trackName?: string; artistName?: string; duration?: number; instrumental?: boolean; plainLyrics?: string | null; syncedLyrics?: string | null };
+const lyricsCache = new Map<string, Lyrics | null>();
+
+// "[01:02.50] some words" -> { at: 62.5, line: "some words" }
+function parseLrc(lrc: string) {
+  const out: { at: number; line: string }[] = [];
+  for (const raw of lrc.split(/\r?\n/)) {
+    const m = raw.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
+    if (m) out.push({ at: Number(m[1]) * 60 + Number(m[2]), line: m[3].trim() });
+  }
+  return out.length ? out : null;
+}
+
+async function lrclib(params: Record<string, string>): Promise<LrcRow[]> {
+  const url = new URL("https://lrclib.net/api/search");
+  url.search = new URLSearchParams(params).toString();
+  const res = await fetch(url, {
+    cache: "no-store",
+    signal: AbortSignal.timeout(6000),
+    headers: { "User-Agent": "sudo-me-hub/1.0" },
+  });
+  if (!res.ok) return [];
+  const data = (await res.json()) as unknown;
+  return Array.isArray(data) ? (data as LrcRow[]) : [];
+}
+
+export async function findLyrics(song: string, artist: string, durationSec: number | null): Promise<Lyrics | null> {
+  const key = `${song}|${artist}`.toLowerCase();
+  if (lyricsCache.has(key)) return lyricsCache.get(key)!;
+
+  let rows = await lrclib({ track_name: song, artist_name: artist }).catch(() => []);
+  if (!rows.length) rows = await lrclib({ q: `${artist} ${song}` }).catch(() => []);
+  if (!rows.length) rows = await lrclib({ track_name: song }).catch(() => []);
+
+  const usable = rows.filter((r) => !r.instrumental && (r.syncedLyrics || r.plainLyrics));
+  // Prefer the one whose length is closest to the song playing, then ones with timed lyrics.
+  const score = (r: LrcRow) =>
+    (durationSec && r.duration ? Math.abs(r.duration - durationSec) : 30) + (r.syncedLyrics ? 0 : 5);
+  const best = usable.sort((a, b) => score(a) - score(b))[0];
+  // If we know the song's length and the best match is far off, it's probably a different song.
+  const found =
+    best && !(durationSec && best.duration && Math.abs(best.duration - durationSec) > 25)
+      ? { synced: best.syncedLyrics ? parseLrc(best.syncedLyrics) : null, plain: best.plainLyrics?.trim() || null }
+      : null;
+
+  if (lyricsCache.size > 300) lyricsCache.clear();
+  lyricsCache.set(key, found);
+  return found;
+}
