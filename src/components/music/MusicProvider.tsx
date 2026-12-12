@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 import { setFavourite } from "@/app/actions/music";
 import type { Track } from "@/lib/music-types";
 import { MiniPlayer } from "./MiniPlayer";
+import { NowPlayingPopup } from "./NowPlayingPopup";
 
 // The music player lives here, in the page frame, so a song keeps playing
 // while you move between pages. It uses YouTube's own embedded player.
@@ -21,6 +22,9 @@ type YTPlayer = {
   getCurrentTime(): number;
   getDuration(): number;
   getVideoData?(): { video_id?: string; title?: string; author?: string };
+  setLoop?(loop: boolean): void;
+  getPlaylistIndex?(): number;
+  getPlaylist?(): string[] | null;
   destroy(): void;
 };
 type YTNamespace = {
@@ -58,6 +62,8 @@ function loadYouTubeApi(): Promise<YTNamespace> {
 }
 
 export type NowPlaying = { videoId: string; title: string; channel: string };
+export type RepeatMode = "off" | "all" | "one";
+const REPEAT_KEY = "music_repeat";
 
 type MusicState = {
   current: NowPlaying | null;
@@ -73,10 +79,20 @@ type MusicState = {
   notice: string | null;
   hasPrev: boolean;
   hasNext: boolean;
+  repeat: RepeatMode;
+  /** Where the music is playing from, e.g. "Favourites" or a playlist name. */
+  source: string | null;
+  /** Position in the list: 1-based number and total (0 when unknown). */
+  position: { index: number; total: number };
+  nextTrack: Track | null;
+  /** The big song pop-up. */
+  expanded: boolean;
+  setExpanded(v: boolean): void;
+  cycleRepeat(): void;
   favIds: Set<string>;
   results: Track[] | null;
   query: string;
-  playTracks(tracks: Track[], start: number): void;
+  playTracks(tracks: Track[], start: number, source?: string): void;
   playList(listId: string, name: string): void;
   toggle(): void;
   next(): void;
@@ -125,6 +141,12 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
   const [showVideo, setShowVideo] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [pos, setPos] = useState({ hasPrev: false, hasNext: false });
+  const [repeat, setRepeat] = useState<RepeatMode>("off");
+  const repeatRef = useRef<RepeatMode>("off");
+  const [source, setSource] = useState<string | null>(null);
+  const [position, setPosition] = useState({ index: 0, total: 0 });
+  const [nextTrack, setNextTrack] = useState<Track | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const [favIds, setFavIds] = useState(() => new Set(favouriteIds));
   const [results, setResultsState] = useState<Track[] | null>(null);
   const [query, setQuery] = useState("");
@@ -133,6 +155,15 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
   // Keep hearts in step with the saved Favourites (after a save or refresh).
   const favKey = favouriteIds.join(",");
   useEffect(() => setFavIds(new Set(favKey ? favKey.split(",") : [])), [favKey]);
+
+  // Remember the repeat choice between visits.
+  useEffect(() => {
+    const r = localStorage.getItem(REPEAT_KEY);
+    if (r === "all" || r === "one") {
+      repeatRef.current = r;
+      setRepeat(r);
+    }
+  }, []);
 
   useEffect(() => {
     const v = Number(localStorage.getItem("music_volume"));
@@ -145,8 +176,13 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
   }, []);
 
   const updatePos = useCallback(() => {
-    if (modeRef.current === "list") setPos({ hasPrev: true, hasNext: true });
-    else setPos({ hasPrev: indexRef.current > 0, hasNext: indexRef.current < queueRef.current.length - 1 });
+    if (modeRef.current === "list") return setPos({ hasPrev: true, hasNext: true });
+    const i = indexRef.current;
+    const q = queueRef.current;
+    const loop = repeatRef.current === "all" && q.length > 1;
+    setPos({ hasPrev: i > 0 || loop, hasNext: i < q.length - 1 || loop });
+    setPosition({ index: i + 1, total: q.length });
+    setNextTrack(q[i + 1] ?? (loop ? q[0] : null) ?? null);
   }, []);
 
   const startTrack = useCallback(
@@ -169,6 +205,7 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
     if (!p) return;
     if (modeRef.current === "list") return p.nextVideo();
     if (indexRef.current < queueRef.current.length - 1) startTrack(p, indexRef.current + 1);
+    else if (repeatRef.current === "all" && queueRef.current.length) startTrack(p, 0); // Repeat all: back to the first song of the same list
     else setPlaying(false);
   }, [startTrack]);
 
@@ -202,12 +239,21 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
                   } else if (e.data === 2) setPlaying(false);
                   else if (e.data === 3) setLoading(true);
                   else if (e.data === 0) {
-                    setPlaying(false);
-                    if (modeRef.current === "tracks") goNext();
+                    if (repeatRef.current === "one") {
+                      // Repeat one: play the same song again.
+                      player.seekTo(0, true);
+                      player.playVideo();
+                    } else {
+                      setPlaying(false);
+                      if (modeRef.current === "tracks") goNext();
+                    }
                   }
                   if (modeRef.current === "list") {
                     const d = player.getVideoData?.();
                     if (d?.video_id) setCurrent({ videoId: d.video_id, title: d.title || "YouTube song", channel: d.author ?? "" });
+                    const list = player.getPlaylist?.();
+                    const idx = player.getPlaylistIndex?.() ?? -1;
+                    if (list?.length && idx >= 0) setPosition({ index: idx + 1, total: list.length });
                   }
                   const len = player.getDuration();
                   if (len > 0) setDuration(len);
@@ -247,12 +293,13 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
   }, [playing]);
 
   const playTracks = useCallback(
-    (tracks: Track[], start: number) => {
+    (tracks: Track[], start: number, from?: string) => {
       if (!tracks[start]) return;
       queueRef.current = tracks;
       modeRef.current = "tracks";
       setMode("tracks");
       setListName(null);
+      setSource(from ?? null);
       setLoading(true);
       setCurrent({ videoId: tracks[start].videoId, title: tracks[start].title, channel: tracks[start].channel });
       void getPlayer(tracks[start].videoId).then((p) => startTrack(p, start));
@@ -266,12 +313,16 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
       modeRef.current = "list";
       setMode("list");
       setListName(name);
+      setSource(name);
+      setPosition({ index: 0, total: 0 });
+      setNextTrack(null);
       setLoading(true);
       setCurrent({ videoId: "", title: name, channel: "Loading playlist…" });
       setPos({ hasPrev: true, hasNext: true });
-      void getPlayer(`videoseries?list=${encodeURIComponent(listId)}`).then((p) =>
-        p.loadPlaylist({ list: listId, listType: "playlist", index: 0 }),
-      );
+      void getPlayer(`videoseries?list=${encodeURIComponent(listId)}`).then((p) => {
+        p.loadPlaylist({ list: listId, listType: "playlist", index: 0 });
+        p.setLoop?.(repeatRef.current === "all");
+      });
     },
     [getPlayer],
   );
@@ -307,7 +358,18 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
     setPlaying(false);
     setCurrent(null);
     setShowVideo(false);
+    setExpanded(false);
   }, []);
+
+  // Repeat off -> Repeat all -> Repeat one -> off
+  const cycleRepeat = useCallback(() => {
+    const next: RepeatMode = repeatRef.current === "off" ? "all" : repeatRef.current === "all" ? "one" : "off";
+    repeatRef.current = next;
+    setRepeat(next);
+    localStorage.setItem(REPEAT_KEY, next);
+    playerRef.current?.setLoop?.(next === "all");
+    updatePos();
+  }, [updatePos]);
 
   const toggleFavourite = useCallback(
     (track: Track) => {
@@ -344,6 +406,13 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
     notice,
     hasPrev: pos.hasPrev,
     hasNext: pos.hasNext,
+    repeat,
+    source,
+    position,
+    nextTrack,
+    expanded,
+    setExpanded,
+    cycleRepeat,
     favIds,
     results,
     query,
@@ -374,6 +443,7 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
         }
       />
       {current && <MiniPlayer />}
+      {current && expanded && <NowPlayingPopup />}
     </Ctx.Provider>
   );
 }

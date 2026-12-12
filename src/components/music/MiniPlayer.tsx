@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { Heart, ListMusic, Loader2, Pause, Play, SkipBack, SkipForward, Video, VideoOff, Volume2, X } from "lucide-react";
-import { formatDuration, thumbOf } from "@/lib/music-types";
+import { formatDuration, thumbOf, tidySong } from "@/lib/music-types";
 import { cn } from "@/lib/utils";
 import { useMusic } from "./MusicProvider";
+import { RepeatButton } from "./NowPlayingPopup";
 
 // The small player bar at the bottom. It only shows while a song is loaded,
 // and keeps playing as you move between pages.
@@ -12,6 +12,7 @@ export function MiniPlayer() {
   const m = useMusic();
   const cur = m.current!;
   const fav = cur.videoId ? m.favIds.has(cur.videoId) : false;
+  const { song, artist } = cur.videoId ? tidySong(cur.title, cur.channel) : { song: cur.title, artist: cur.channel };
   const iconBtn = "grid size-9 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-ink disabled:opacity-40 disabled:hover:bg-transparent";
 
   return (
@@ -33,12 +34,18 @@ export function MiniPlayer() {
               <ListMusic className="size-5 text-muted" strokeWidth={1.75} />
             </div>
           )}
-          <Link href="/music" className="min-w-0 flex-1 sm:max-w-[200px]" title={cur.title}>
-            <p className="truncate text-[14px] font-medium">{cur.title}</p>
-            <p className="truncate text-[12.5px] text-muted">{m.mode === "list" && m.listName ? `${cur.channel} · ${m.listName}` : cur.channel}</p>
-          </Link>
+          <button
+            type="button"
+            onClick={() => m.setExpanded(true)}
+            className="min-w-0 flex-1 text-left sm:max-w-[200px]"
+            title={`${cur.title} (click for details)`}
+          >
+            <p className="truncate text-[14px] font-medium hover:underline">{song}</p>
+            <p className="truncate text-[12.5px] text-muted">{artist}</p>
+          </button>
 
           <div className="flex shrink-0 items-center gap-1">
+            <RepeatButton className="hidden sm:grid" />
             <button type="button" onClick={m.prev} disabled={!m.hasPrev && m.time < 4} className={cn(iconBtn, "hidden sm:grid")} title="Previous">
               <SkipBack className="size-4" strokeWidth={1.75} />
             </button>

@@ -201,3 +201,6 @@
   border-radius: 999px;
   background: var(--accent);
 }
+.music-range-ink {
+  background: linear-gradient(to right, var(--accent) var(--pct, 0%), var(--subtle) var(--pct, 0%));
+}
