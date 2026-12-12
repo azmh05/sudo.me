@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeftRight, BookOpen, CalendarDays, CheckSquare, FolderLock, HeartPulse, Plus, Receipt, Target } from "lucide-react";
 import type { AccountOption, CategoryOption } from "@/lib/types";
-import { cn } from "@/lib/utils";
 import { Modal } from "./Modal";
 import { TransactionForm } from "./finance/TransactionForm";
 import { usePlannerEditor } from "./planner/PlannerUI";
@@ -13,11 +12,9 @@ import { usePlannerEditor } from "./planner/PlannerUI";
 export function NewMenu({
   accounts,
   categories,
-  rail = false,
 }: {
   accounts: AccountOption[];
   categories: CategoryOption[];
-  rail?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
   const [txOpen, setTxOpen] = useState(false);
@@ -51,19 +48,17 @@ export function NewMenu({
         onClick={() => setMenu((m) => !m)}
         aria-expanded={menu}
         title="New"
-        className={cn("btn-primary h-10 w-full rounded-xl text-[14px]", rail && "px-0")}
+        aria-label="New"
+        className="btn-primary h-[42px] rounded-xl px-3 text-[14px] font-semibold sm:px-4"
       >
         <Plus className="size-[18px]" strokeWidth={2} />
-        {!rail && "New"}
+        <span className="hidden sm:inline">New</span>
       </button>
 
       {menu && (
         <div
           role="menu"
-          className={cn(
-            "card absolute z-50 w-60 p-1.5 shadow-xl",
-            rail ? "left-[calc(100%+10px)] top-0" : "left-0 right-0 top-[calc(100%+6px)] w-auto",
-          )}
+          className="card absolute right-0 top-[calc(100%+6px)] z-50 w-60 p-1.5 shadow-xl"
         >
           <button type="button" className={row} onClick={pick(() => setTxOpen(true))}>
             <ArrowLeftRight className={icon} strokeWidth={1.75} /> Income or expense

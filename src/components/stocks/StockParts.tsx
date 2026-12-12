@@ -126,7 +126,7 @@ export function KeySetup({ problem }: { problem?: string }) {
           <KeyRound className="size-[18px] text-muted" strokeWidth={1.75} />
         </span>
         <div className="min-w-0">
-          <h2 className="font-serif text-[19px] leading-tight">{problem ? "Prices can't load" : "Add a free Finnhub key for prices"}</h2>
+          <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">{problem ? "Prices can't load" : "Add a free Finnhub key for prices"}</h2>
           <p className="mt-1 text-[14px] text-muted">
             {problem ?? "Prices, analyst ratings and earnings come from Finnhub's free plan. News below works without it."}
           </p>

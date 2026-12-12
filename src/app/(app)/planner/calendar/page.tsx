@@ -88,7 +88,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
       <section className="card self-start overflow-hidden @3xl:col-span-2">
         <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
-          <h2 className="font-serif text-[19px] leading-tight">{selected === today ? "Today" : formatLongDate(selected)}</h2>
+          <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">{selected === today ? "Today" : formatLongDate(selected)}</h2>
           <AddButtons date={selected} compact />
         </div>
         <ItemList items={items.filter((it) => it.date === selected)} empty="Nothing on this day." />

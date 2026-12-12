@@ -70,8 +70,8 @@ export default async function DashboardPage() {
         <div className="card-hero p-6 @lg:col-span-2 @3xl:col-span-1">
           <p className="text-[13px] opacity-80">Total balance · {active.length} account{active.length === 1 ? "" : "s"}</p>
           <p className="mt-3 text-[30px] font-semibold tracking-tight tabular-nums">{formatRM(balance)}</p>
-          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--hero-ink)_18%,transparent)]">
-            <div className="h-full rounded-full bg-sand" style={{ width: `${savedPct}%` }} />
+          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-sand">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${savedPct}%` }} />
           </div>
           <p className="mt-2.5 text-[13px] opacity-80">
             {totals.income ? `${savedPct}% of income kept this month` : "Record your income to see how much you keep"}
