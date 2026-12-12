@@ -111,7 +111,7 @@ export function JournalEditor({ date, entry, list, encrypted }: { date: string; 
       </form>
 
       <aside className="card self-start overflow-hidden">
-        <h2 className="border-b border-line px-5 py-3 font-serif text-[19px] leading-tight">Past entries</h2>
+        <h2 className="border-b border-line px-5 py-3 text-[16px] font-semibold leading-tight tracking-[-0.01em]">Past entries</h2>
         {list.length === 0 ? (
           <p className="px-5 py-6 text-[13px] text-muted">Your entries will be listed here.</p>
         ) : (

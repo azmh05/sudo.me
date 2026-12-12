@@ -19,13 +19,13 @@ export default async function AgendaPage() {
       <div className="space-y-4 @3xl:col-span-3">
         {overdue.length > 0 && (
           <section className="card overflow-hidden">
-            <h2 className="border-b border-line px-5 py-3 font-serif text-[19px] leading-tight text-negative">Overdue ({overdue.length})</h2>
+            <h2 className="border-b border-line px-5 py-3 text-[16px] font-semibold leading-tight tracking-[-0.01em] text-negative">Overdue ({overdue.length})</h2>
             <ItemList items={overdue.map(taskToItem)} showDate />
           </section>
         )}
         <section className="card overflow-hidden">
           <div className="border-b border-line px-5 py-3">
-            <h2 className="font-serif text-[19px] leading-tight">Today</h2>
+            <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">Today</h2>
             <p className="text-[12px] text-muted">{formatLongDate(today)}</p>
           </div>
           <ItemList items={items.filter((i) => i.date === today)} empty="Nothing planned for today." />
@@ -39,7 +39,7 @@ export default async function AgendaPage() {
       </div>
 
       <section className="card self-start overflow-hidden @3xl:col-span-2">
-        <h2 className="border-b border-line px-5 py-3 font-serif text-[19px] leading-tight">Next 6 days</h2>
+        <h2 className="border-b border-line px-5 py-3 text-[16px] font-semibold leading-tight tracking-[-0.01em]">Next 6 days</h2>
         <div className="divide-y divide-line">
           {days.map((d, i) => {
             const dayItems = items.filter((it) => it.date === d);

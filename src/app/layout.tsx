@@ -9,13 +9,10 @@ const body = localFont({
   variable: "--font-body",
   display: "swap",
 });
-const display = localFont({
-  src: [
-    { path: "./fonts/CrimsonText-Regular.ttf", weight: "400", style: "normal" },
-    { path: "./fonts/CrimsonText-Italic.ttf", weight: "400", style: "italic" },
-    { path: "./fonts/CrimsonText-SemiBold.ttf", weight: "600", style: "normal" },
-  ],
-  variable: "--font-display",
+// Manrope Bold is only for the "zak.hub" logo.
+const logo = localFont({
+  src: [{ path: "./fonts/Manrope-Bold.woff2", weight: "700", style: "normal" }],
+  variable: "--font-logo",
   display: "swap",
 });
 
@@ -28,17 +25,17 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f1e9e4" },
-    { media: "(prefers-color-scheme: dark)", color: "#1c1816" },
+    { media: "(prefers-color-scheme: light)", color: "#f6f6f4" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e0e10" },
   ],
 };
 
-// Applies the saved theme before the page paints, so there's no flash.
-const themeScript = `(function(){try{var t=localStorage.getItem('theme');var d=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d)}catch(e){}})()`;
+// Applies the saved theme before the page paints, so there's no flash. Dark is the default.
+const themeScript = `(function(){try{var t=localStorage.getItem('theme');var d=t?t!=='light':true;document.documentElement.classList.toggle('dark',d)}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${display.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${body.variable} ${logo.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

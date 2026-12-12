@@ -33,7 +33,7 @@ export async function sendTestNotification(): Promise<ActionResult> {
   await requireUser();
   const devices = await db.pushSubscription.count();
   if (!devices) return { error: "No devices are signed up for notifications yet." };
-  const sent = await sendToAll({ title: "sudo.me test", body: "Notifications are working 🎉", url: "/settings/notifications", tag: "test" }, { respectPrivacy: false });
+  const sent = await sendToAll({ title: "zak.hub test", body: "Notifications are working 🎉", url: "/settings/notifications", tag: "test" }, { respectPrivacy: false });
   const failed = lastPushErrors.length ? ` Couldn't reach: ${lastPushErrors.join("; ")}.` : "";
   return sent ? { ok: true, message: `Sent to ${sent} device${sent === 1 ? "" : "s"}.${failed}` } : { error: `Sending failed.${failed}` };
 }
