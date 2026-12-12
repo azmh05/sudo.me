@@ -59,11 +59,11 @@ export default async function FinanceOverview({
 
       <section className="mt-4 grid grid-cols-1 gap-4 @3xl:grid-cols-5">
         <div className="card p-5 @3xl:col-span-3">
-          <h2 className="mb-4 font-serif text-[19px] leading-tight">Cash flow · last 6 months</h2>
+          <h2 className="mb-4 text-[16px] font-semibold leading-tight tracking-[-0.01em]">Cash flow · last 6 months</h2>
           <CashflowChart data={cashflow} />
         </div>
         <div className="card p-5 @3xl:col-span-2">
-          <h2 className="mb-4 font-serif text-[19px] leading-tight">Spending by category</h2>
+          <h2 className="mb-4 text-[16px] font-semibold leading-tight tracking-[-0.01em]">Spending by category</h2>
           {spending.length ? (
             <CategoryBars items={spending} />
           ) : (
@@ -75,7 +75,7 @@ export default async function FinanceOverview({
       <section className="mt-4 grid grid-cols-1 items-start gap-4 @3xl:grid-cols-2">
         <div className="card">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <h2 className="font-serif text-[19px] leading-tight">Accounts</h2>
+            <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">Accounts</h2>
             <span className="text-[14px] font-semibold tabular-nums">{formatRM(totalBalance)}</span>
           </div>
           <ul className="divide-y divide-line">
@@ -96,7 +96,7 @@ export default async function FinanceOverview({
 
         <div className="card">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <h2 className="font-serif text-[19px] leading-tight">Budget</h2>
+            <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">Budget</h2>
             {budgetTotal > 0 && (
               <span className="text-[13px] tabular-nums text-muted">
                 {formatRM(budgetUsed)} of {formatRM(budgetTotal)}

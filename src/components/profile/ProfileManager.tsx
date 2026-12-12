@@ -117,7 +117,7 @@ export function ProfileManager({ info, entries, photos }: { info: ProfileInfoRow
             </span>
           </button>
           <div className="min-w-0 flex-1">
-            <h2 className="font-serif text-[28px] leading-tight">{name}</h2>
+            <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.02em]">{name}</h2>
             <p className="text-[13px] text-muted">
               {[info.preferredName ? `Goes by ${info.preferredName}` : null, info.dateOfBirth ? `${age(info.dateOfBirth)} years old · born ${formatLongDate(info.dateOfBirth).replace(/^\w+, /, "")}` : null]
                 .filter(Boolean)
@@ -149,7 +149,7 @@ export function ProfileManager({ info, entries, photos }: { info: ProfileInfoRow
           return (
             <section key={kind} className="card self-start overflow-hidden">
               <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                <h2 className="flex items-center gap-2 font-serif text-[19px] leading-tight">
+                <h2 className="flex items-center gap-2 text-[16px] font-semibold leading-tight tracking-[-0.01em]">
                   <Icon className="size-4 text-muted" strokeWidth={1.75} /> {cfg.label}
                 </h2>
                 <button type="button" onClick={() => setOpen({ mode: "entry", kind })} className="btn-ghost h-8 px-2.5 text-[13px]" aria-label={cfg.add}>

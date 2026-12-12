@@ -7,7 +7,6 @@ import type { PlannerItem } from "@/lib/types";
 import { cn, formatRM } from "@/lib/utils";
 import { HideTodayButton } from "./AppShell";
 import { DueBadge, ToneBadge } from "./DueBadge";
-import { PanelFlower } from "./Flowers";
 import { KindIcon, TaskCheck } from "./planner/PlannerUI";
 
 const WEEK = ["M", "T", "W", "T", "F", "S", "S"];
@@ -37,7 +36,7 @@ export async function TodayPanel() {
   return (
     <div className="relative min-h-full px-6 pb-40 pt-8">
       <div className="flex items-baseline justify-between">
-        <h2 className="font-serif text-[30px] leading-none">Today</h2>
+        <h2 className="text-[24px] font-semibold leading-tight tracking-[-0.02em]">Today</h2>
         <HideTodayButton />
       </div>
 
@@ -143,7 +142,6 @@ export async function TodayPanel() {
         )}
       </div>
 
-      <PanelFlower />
     </div>
   );
 }

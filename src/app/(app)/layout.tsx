@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import { Sidebar } from "@/components/Sidebar";
+import { TopBar } from "@/components/TopBar";
 import { MobileNav } from "@/components/MobileNav";
 import { IdleLock } from "@/components/IdleLock";
 import { MusicProvider } from "@/components/music/MusicProvider";
@@ -11,7 +12,7 @@ import { maybeAutoBackup } from "@/lib/backup";
 import { getAccountOptions, getCategoryOptions } from "@/lib/finance";
 import { getFavouriteIds } from "@/lib/music";
 import { getCurrentPhotoId } from "@/lib/profile";
-import { RAIL_COOKIE, TODAY_COOKIE } from "@/lib/ui-prefs";
+import { TODAY_COOKIE } from "@/lib/ui-prefs";
 
 export const dynamic = "force-dynamic";
 
@@ -25,22 +26,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getCategoryOptions(),
     getFavouriteIds(),
   ]);
-  const showToday = jar.get(TODAY_COOKIE)?.value !== "0";
+  const showToday = jar.get(TODAY_COOKIE)?.value === "1"; // hidden until you open it
 
   return (
     // MusicProvider keeps a song playing while you move between pages.
     <MusicProvider favouriteIds={favouriteIds}>
       <AppShell
         initialToday={showToday}
-        sidebar={
-          <Sidebar
-            userName={user.name}
-            photoId={photoId}
-            initialRail={jar.get(RAIL_COOKIE)?.value === "1"}
-            accounts={accounts}
-            categories={categories}
-          />
-        }
+        sidebar={<Sidebar />}
+        topbar={<TopBar userName={user.name} photoId={photoId} accounts={accounts} categories={categories} />}
         today={<TodayPanel />}
       >
         {children}

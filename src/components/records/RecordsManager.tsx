@@ -117,7 +117,7 @@ export function RecordsManager({ records, keyReady }: { records: RecordRow[]; ke
       {attention.length > 0 && (
         <div className="card mb-4 overflow-hidden">
           <div className="border-b border-line px-5 py-3">
-            <h2 className="font-serif text-[19px] leading-tight">Needs attention</h2>
+            <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">Needs attention</h2>
           </div>
           <ul className="divide-y divide-line">
             {attention.map((r) => (
@@ -157,7 +157,7 @@ export function RecordsManager({ records, keyReady }: { records: RecordRow[]; ke
               <section key={c} className="card self-start overflow-hidden">
                 <div className="flex items-center gap-2 border-b border-line px-5 py-3">
                   <Icon className="size-4 text-muted" strokeWidth={1.75} />
-                  <h2 className="font-serif text-[18px] leading-tight">{RECORD_CATEGORY_LABEL[c]}</h2>
+                  <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">{RECORD_CATEGORY_LABEL[c]}</h2>
                 </div>
                 <ul className="divide-y divide-line">
                   {filtered.filter((r) => r.category === c).map((r) => (
