@@ -63,7 +63,7 @@ export function MusicLibrary({ favourites, playlists, canSearch }: { favourites:
           value={q}
           onChange={setQ}
           onSearch={runSearch}
-          onPlaySaved={(t) => m.playTracks([t], 0)}
+          onPlaySaved={(t) => m.playTracks([t], 0, "Your songs")}
           saved={saved}
           disabled={!canSearch}
         />
@@ -101,6 +101,7 @@ export function MusicLibrary({ favourites, playlists, canSearch }: { favourites:
       {tab === "results" && m.results && (
         <TrackList
           tracks={m.results}
+          source="Search results"
           ownLists={ownLists}
           empty={<EmptyState icon={Search} title="No songs found" text="Try other words, like the artist and song name." />}
         />
@@ -109,8 +110,9 @@ export function MusicLibrary({ favourites, playlists, canSearch }: { favourites:
       {tab === "favourites" && (
         <TrackList
           tracks={favourites}
+          source="Favourites"
           ownLists={ownLists}
-          header={favourites.length > 1 ? <PlayAll onPlay={() => m.playTracks(favourites, 0)} count={favourites.length} /> : null}
+          header={favourites.length > 1 ? <PlayAll onPlay={() => m.playTracks(favourites, 0, "Favourites")} count={favourites.length} /> : null}
           empty={<EmptyState icon={Heart} title="No favourites yet" text="Search a song and tap the heart to keep it here." />}
         />
       )}
@@ -144,8 +146,10 @@ function TrackList({
   header,
   empty,
   playlistId,
+  source,
 }: {
   tracks: Track[];
+  source?: string;
   ownLists: PlaylistView[];
   header?: React.ReactNode;
   empty: React.ReactNode;
@@ -158,7 +162,7 @@ function TrackList({
       {header}
       <ul>
         {tracks.map((t, i) => (
-          <TrackRow key={t.videoId} track={t} onPlay={() => m.playTracks(tracks, i)} ownLists={ownLists} playlistId={playlistId} />
+          <TrackRow key={t.videoId} track={t} onPlay={() => m.playTracks(tracks, i, source)} ownLists={ownLists} playlistId={playlistId} />
         ))}
       </ul>
     </div>
@@ -275,7 +279,7 @@ function Playlists({ playlists, onOpen }: { playlists: PlaylistView[]; onOpen: (
               <button
                 type="button"
                 disabled={!p.ytListId && p.tracks.length === 0}
-                onClick={() => (p.ytListId ? m.playList(p.ytListId, p.name) : m.playTracks(p.tracks, 0))}
+                onClick={() => (p.ytListId ? m.playList(p.ytListId, p.name) : m.playTracks(p.tracks, 0, p.name))}
                 className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition hover:opacity-90 disabled:opacity-40"
                 title="Play"
               >
@@ -359,9 +363,10 @@ function PlaylistDetail({ list, ownLists, onBack }: { list: PlaylistView; ownLis
       ) : (
         <TrackList
           tracks={list.tracks}
+          source={list.name}
           ownLists={ownLists}
           playlistId={list.id}
-          header={list.tracks.length > 0 ? <PlayAll onPlay={() => m.playTracks(list.tracks, 0)} count={list.tracks.length} /> : null}
+          header={list.tracks.length > 0 ? <PlayAll onPlay={() => m.playTracks(list.tracks, 0, list.name)} count={list.tracks.length} /> : null}
           empty={<EmptyState icon={ListMusic} title="This playlist is empty" text="Search a song, then tap the add-to-playlist button next to it." />}
         />
       )}
