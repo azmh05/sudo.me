@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 
 function greetingFor(hour: number) {
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return "Morning";
+  if (hour < 18) return "Afternoon";
+  return "Evening";
 }
 
 const dateFmt = new Intl.DateTimeFormat("en-MY", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -22,12 +22,11 @@ export function Greeting({ name }: { name: string }) {
   }, []);
 
   return (
-    <header className="mb-10">
-      <p className="eyebrow min-h-[18px]">{now ? `${dateFmt.format(now)} · ${timeFmt.format(now)}` : ""}</p>
-      <h1 className="mt-3 font-serif text-[38px] font-normal leading-[1.05] tracking-[-0.01em] sm:text-[50px]">
-        {now ? greetingFor(now.getHours()) : "Welcome"}, {name}
+    <header className="mb-6">
+      <p className="min-h-[20px] text-[14px] text-muted">{now ? `${dateFmt.format(now)} · ${timeFmt.format(now)}` : ""}</p>
+      <h1 className="mt-1.5 text-[26px] font-semibold leading-tight tracking-[-0.025em] sm:text-[30px]">
+        {now ? greetingFor(now.getHours()) : "Welcome"}, {name}. <span className="text-muted">Here&apos;s your month.</span>
       </h1>
-      <p className="mt-2.5 text-[15px] text-muted">Here&apos;s how your month is going.</p>
     </header>
   );
 }

@@ -3,20 +3,21 @@
 import { createContext, useContext, useState } from "react";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { TODAY_COOKIE } from "@/lib/ui-prefs";
-import { PageFlowers } from "./Flowers";
 
 const TodayCtx = createContext<{ hide: () => void }>({ hide: () => {} });
 export const useTodayPanel = () => useContext(TodayCtx);
 
-// Page frame: left menu · content (with flowers) · right "Today" panel.
+// Page frame: icon menu · top bar + content · right "Today" panel.
 // The Today panel shows on wide screens (1280px+) and can be hidden; it's remembered.
 export function AppShell({
   sidebar,
+  topbar,
   today,
   initialToday,
   children,
 }: {
   sidebar: React.ReactNode;
+  topbar: React.ReactNode;
   today: React.ReactNode;
   initialToday: boolean;
   children: React.ReactNode;
@@ -33,8 +34,8 @@ export function AppShell({
       <div data-today={show ? "on" : "off"} className="min-h-dvh lg:flex">
         {sidebar}
         <div className="relative min-w-0 flex-1">
-          <PageFlowers />
-          <main className="@container relative mx-auto w-full max-w-[1100px] px-4 pb-32 pt-6 sm:px-6 lg:px-12 lg:pb-16 lg:pt-11">
+          <div className="mx-auto w-full max-w-[1240px] px-4 pt-4 sm:px-6 lg:px-9 lg:pt-[22px]">{topbar}</div>
+          <main className="@container relative mx-auto w-full max-w-[1240px] px-4 pb-32 pt-7 sm:px-6 lg:px-9 lg:pb-24 lg:pt-8">
             {children}
           </main>
           {!show && (

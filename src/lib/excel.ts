@@ -21,7 +21,7 @@ type Cell = string | number | Date | boolean | null;
 
 function newWorkbook() {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "sudo.me";
+  wb.creator = "zak.hub";
   wb.created = new Date();
   wb.calcProperties.fullCalcOnLoad = true;
   return wb;

@@ -112,7 +112,7 @@ export function SearchPalette() {
       ref={dialog}
       onClose={() => setOpen(false)}
       onClick={(e) => e.target === dialog.current && setOpen(false)}
-      className="mx-auto mt-[12vh] w-[calc(100%-1.5rem)] max-w-xl overflow-hidden rounded-[20px] border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-[rgb(63_56_53/0.22)] backdrop:backdrop-blur-[2px]"
+      className="mx-auto mt-[12vh] w-[calc(100%-1.5rem)] max-w-xl overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl backdrop:bg-[rgb(0_0_0/0.45)] backdrop:backdrop-blur-[2px]"
     >
       <div className="flex items-center gap-3 border-b border-line px-5">
         <Search className="size-[18px] shrink-0 text-muted" strokeWidth={1.75} />
