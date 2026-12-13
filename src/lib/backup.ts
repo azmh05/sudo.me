@@ -79,6 +79,7 @@ async function copyOffLaptop(dir: string, name: string) {
     // Never create the folder: if the cloud drive isn't there, the copy would stay on the laptop.
     if (!(await stat(target)).isDirectory()) throw new Error(`${target} is not a folder`);
     const dest = path.join(target, name);
+    if (await exists(dest)) return;
     await mkdir(dest);
     await writeFile(path.join(dest, "data.json.enc"), encryptBuffer(await readFile(path.join(dir, "data.json"))));
     if (await exists(path.join(dir, "files"))) await cp(path.join(dir, "files"), path.join(dest, "files"), { recursive: true });
@@ -180,6 +181,9 @@ export async function maybeAutoBackup() {
     if (!latest || Date.now() - Date.parse(latest.createdAt) > 24 * 3_600_000) {
       await createBackup("auto");
       await rawDb.activityLog.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 180 * 86_400_000) } } });
+    } else {
+      // Catch up a copy missed while the cloud folder was away (or right after it's first set).
+      await copyOffLaptop(path.join(BACKUP_DIR, latest.name), latest.name);
     }
   } catch (e) {
     console.error("Automatic backup failed:", e);
