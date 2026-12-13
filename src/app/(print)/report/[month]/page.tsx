@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CashflowChart, CategoryBars } from "@/components/finance/Charts";
@@ -15,6 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ month: st
 }
 
 export default async function MonthlyReport({ params }: { params: Promise<{ month: string }> }) {
+  await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
   const { month } = await params;
   if (!isMonthKey(month) || month > currentMonthKey()) notFound();
   const { start, end } = monthRange(month);
