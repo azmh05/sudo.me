@@ -39,7 +39,8 @@ function labelOf(model: string, r: Row | null | undefined): string {
 }
 
 function createClients() {
-  const base = new PrismaClient();
+  // HUB_TEST_DB is set only by tests, so they never touch data/hub.db.
+  const base = new PrismaClient(process.env.HUB_TEST_DB ? { datasourceUrl: process.env.HUB_TEST_DB } : undefined);
   const delegate = (model: string) =>
     (base as unknown as Record<string, { findMany: (a: unknown) => Promise<Row[]> }>)[model.charAt(0).toLowerCase() + model.slice(1)];
 
