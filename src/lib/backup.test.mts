@@ -38,7 +38,7 @@ await mkdir(copyDir);
 process.env.BACKUP_COPY_DIR = copyDir;
 process.chdir(tmp); // backups/ and storage/ are made in the folder the app runs from
 const { rawDb } = await import("./db.ts");
-const { TABLES, createBackup, restoreBackup, listBackups } = await import("./backup.ts");
+const { TABLES, createBackup, restoreBackup, listBackups, maybeAutoBackup } = await import("./backup.ts");
 
 // Safety: stop before anything is deleted unless SQLite really opened the throwaway file.
 const opened = (await rawDb.$queryRawUnsafe("PRAGMA database_list")) as { name: string; file: string }[];
@@ -98,6 +98,9 @@ test("daily backups are also copied, encrypted, to the off-laptop folder and can
   assert.ok(!(await readdir(copyDir)).includes(manual), "only daily (automatic) backups are copied");
 
   const name = await createBackup("auto");
+  // A copy that went missing (cloud folder away, or just set up) is caught up on the next check.
+  await rm(path.join(copyDir, name), { recursive: true });
+  await maybeAutoBackup();
   const enc = await readFile(path.join(copyDir, name, "data.json.enc"));
   assert.ok(!enc.includes("Secret Savings"), "the copy must be encrypted");
   assert.deepEqual(await readdir(path.join(copyDir, name, "files")), ["a1b2.bin"]);
