@@ -103,24 +103,32 @@ export async function payBill(_prev: ActionResult, fd: FormData): Promise<Action
   const [unit, n] = freqToInterval(bill.frequency);
   const nextDue = isoToDate(addInterval(dateToISO(bill.nextDueDate), unit, n, bill.dueDay))!;
 
-  await db.$transaction(async (tx) => {
-    const t = record
-      ? await tx.transaction.create({
-          data: {
-            type: "EXPENSE",
-            amount,
-            date: paidDate,
-            accountId: accountId!,
-            categoryId: await validExpenseCategory(bill.categoryId),
-            note: bill.name,
-          },
-        })
-      : null;
-    await tx.billPayment.create({
-      data: { billId: bill.id, dueDate: bill.nextDueDate, paidDate, amount, transactionId: t?.id ?? null },
+  try {
+    await db.$transaction(async (tx) => {
+      // Move the due date only if nobody else just did (e.g. "Paid" tapped on two devices at once).
+      // If they did, this throws P2025 and nothing below is saved.
+      await tx.bill.update({ where: { id: bill.id, nextDueDate: bill.nextDueDate }, data: { nextDueDate: nextDue } });
+      const t = record
+        ? await tx.transaction.create({
+            data: {
+              type: "EXPENSE",
+              amount,
+              date: paidDate,
+              accountId: accountId!,
+              categoryId: await validExpenseCategory(bill.categoryId),
+              note: bill.name,
+            },
+          })
+        : null;
+      await tx.billPayment.create({
+        data: { billId: bill.id, dueDate: bill.nextDueDate, paidDate, amount, transactionId: t?.id ?? null },
+      });
     });
-    await tx.bill.update({ where: { id: bill.id }, data: { nextDueDate: nextDue } });
-  });
+  } catch (e) {
+    if ((e as { code?: string }).code === "P2025")
+      return { error: "This bill was just marked as paid (maybe on another device). Refresh to see it." };
+    throw e;
+  }
   return done("Marked as paid.");
 }
 
