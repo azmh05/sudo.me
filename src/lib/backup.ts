@@ -5,6 +5,7 @@
 // a backup on the same laptop won't help if the laptop is lost.
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { decryptBuffer, encryptBuffer } from "./crypto";
 import { rawDb } from "./db";
 
 const ROOT = process.cwd();
@@ -63,8 +64,35 @@ export async function createBackup(kind: BackupInfo["kind"] = "manual", { tidy =
   );
   if (await exists(STORAGE_DIR)) await cp(STORAGE_DIR, path.join(dir, "files"), { recursive: true });
 
+  if (kind === "auto") await copyOffLaptop(dir, name);
   if (tidy) await prune();
   return name;
+}
+
+// Copies each daily backup into BACKUP_COPY_DIR (e.g. a Google Drive or OneDrive folder), so a lost
+// or broken laptop doesn't take every backup with it. data.json is encrypted with ENCRYPTION_KEY
+// (uploaded files already are). To restore one, copy its folder back into "backups".
+async function copyOffLaptop(dir: string, name: string) {
+  const target = process.env.BACKUP_COPY_DIR;
+  if (!target) return;
+  try {
+    // Never create the folder: if the cloud drive isn't there, the copy would stay on the laptop.
+    if (!(await stat(target)).isDirectory()) throw new Error(`${target} is not a folder`);
+    const dest = path.join(target, name);
+    await mkdir(dest);
+    await writeFile(path.join(dest, "data.json.enc"), encryptBuffer(await readFile(path.join(dir, "data.json"))));
+    if (await exists(path.join(dir, "files"))) await cp(path.join(dir, "files"), path.join(dest, "files"), { recursive: true });
+    const old = (await readdir(target)).filter((n) => isBackupName(n) && kindOf(n) === "auto").sort().reverse().slice(KEEP_AUTO);
+    for (const n of old) await rm(path.join(target, n), { recursive: true, force: true });
+  } catch (e) {
+    console.error("Copying the backup off the laptop failed:", e);
+  }
+}
+
+// A backup copied back from BACKUP_COPY_DIR has data.json.enc instead of data.json.
+async function dataFile(name: string) {
+  const plain = path.join(BACKUP_DIR, name, "data.json");
+  return (await exists(plain)) ? plain : `${plain}.enc`;
 }
 
 export async function listBackups(): Promise<BackupInfo[]> {
@@ -73,7 +101,7 @@ export async function listBackups(): Promise<BackupInfo[]> {
   const out: BackupInfo[] = [];
   for (const name of names) {
     try {
-      const info = await stat(path.join(BACKUP_DIR, name, "data.json"));
+      const info = await stat(await dataFile(name));
       const files = (await exists(path.join(BACKUP_DIR, name, "files")))
         ? (await readdir(path.join(BACKUP_DIR, name, "files"))).length
         : 0;
@@ -87,7 +115,9 @@ export async function listBackups(): Promise<BackupInfo[]> {
 
 export async function readBackupData(name: string) {
   if (!isBackupName(name)) throw new Error("Invalid backup name.");
-  return readFile(path.join(BACKUP_DIR, name, "data.json"));
+  const file = await dataFile(name);
+  const raw = await readFile(file);
+  return file.endsWith(".enc") ? decryptBuffer(raw) : raw;
 }
 
 // Replaces EVERYTHING with the backup. A safety backup of the current data is made first.
