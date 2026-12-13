@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarClock, ExternalLink } from "lucide-react";
@@ -43,6 +44,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 export default async function StockPage({ params }: Props) {
+  await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
   const symbol = cleanSymbol(decodeURIComponent((await params).symbol));
   if (!US_SYMBOL.test(symbol)) notFound();
 

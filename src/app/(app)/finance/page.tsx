@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, PieChart, PiggyBank, Percent } from "lucide-react";
 import { CashflowChart, CategoryBars } from "@/components/finance/Charts";
@@ -21,6 +22,7 @@ export default async function FinanceOverview({
 }: {
   searchParams: Promise<{ month?: string }>;
 }) {
+  await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
   const sp = await searchParams;
   const month = isMonthKey(sp.month) && sp.month <= currentMonthKey() ? sp.month : currentMonthKey();
 
