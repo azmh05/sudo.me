@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { NotificationsPanel } from "@/components/settings/NotificationsPanel";
 import { rawDb } from "@/lib/db";
 import { getNotificationPrefs, getVapidKeys } from "@/lib/notify/push";
@@ -5,6 +6,7 @@ import { getNotificationPrefs, getVapidKeys } from "@/lib/notify/push";
 export const metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {
+  await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
   const [keys, prefs, devices] = await Promise.all([
     getVapidKeys(),
     getNotificationPrefs(),

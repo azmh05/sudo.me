@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { History } from "lucide-react";
 import { EmptyState } from "@/components/ui";
 import { rawDb } from "@/lib/db";
@@ -39,6 +40,7 @@ const ENTITY: Record<string, string> = {
 const timeFmt = new Intl.DateTimeFormat("en-MY", { hour: "numeric", minute: "2-digit", hour12: true });
 
 export default async function ActivityPage() {
+  await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
   const rows = await rawDb.activityLog.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
   if (!rows.length) {
     return (

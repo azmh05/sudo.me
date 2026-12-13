@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { FileSpreadsheet, ReceiptText } from "lucide-react";
 import { TransactionFilters } from "@/components/finance/TransactionFilters";
 import { TransactionList } from "@/components/finance/TransactionList";
@@ -16,6 +17,7 @@ export default async function TransactionsPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
   const sp = await searchParams;
   const now = currentMonthKey();
   const filter = buildTxFilter(sp);

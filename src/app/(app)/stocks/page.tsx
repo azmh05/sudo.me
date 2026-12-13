@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { ChartCandlestick } from "lucide-react";
 import { AddStock, RemoveStock } from "@/components/stocks/StockControls";
@@ -33,6 +34,7 @@ function sessionText(s: Awaited<ReturnType<typeof getMarketStatus>>) {
 }
 
 export default async function StocksPage() {
+  await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
   const keyed = hasFinnhubKey();
   const [watch, news] = await Promise.all([getWatchlist(), getMarketNews(10)]);
 

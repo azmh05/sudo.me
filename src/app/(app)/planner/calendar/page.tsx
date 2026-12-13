@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AddButtons, ItemList } from "@/components/planner/PlannerUI";
@@ -12,6 +13,7 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const DOT = { task: "bg-accent", event: "bg-[#5b7fa6]", health: "bg-negative", bill: "bg-warning" } as const;
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<{ month?: string; day?: string }> }) {
+  await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
   const sp = await searchParams;
   const today = todayISO();
   const month = isMonthKey(sp.month) ? sp.month : currentMonthKey();
