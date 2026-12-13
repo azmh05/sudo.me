@@ -10,8 +10,7 @@
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
     "reset-password": "node --env-file=.env scripts/reset-password.mjs",
-    "postinstall": "prisma generate",
-    "move-from-xampp": "prisma generate --schema prisma/xampp.prisma && node --env-file=.env scripts/move-from-xampp.mjs"
+    "postinstall": "prisma generate"
   },
   "dependencies": {
     "@prisma/client": "^6.10.0",
