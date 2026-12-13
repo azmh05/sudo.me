@@ -130,31 +130,6 @@ display is off** (desktop Macs: System Settings → Energy).
 
 ---
 
-## Moving from XAMPP (one time, if you used the MySQL version)
-
-**Langkah dalam Bahasa Melayu: [PINDAH-DARI-XAMPP.md](PINDAH-DARI-XAMPP.md)**
-
-**It happens by itself.** Make sure XAMPP's MySQL is running (as it normally is), get the
-update, and run `scripts\windows\update-hub.cmd` (Linux: `scripts/linux/update-hub.sh`).
-It sees the old `DATABASE_URL` in `.env` and:
-
-1. saves a backup of your XAMPP data first (it shows under **Settings → Export & backups**),
-2. copies everything into `data/hub.db` and checks every table arrived,
-3. turns off the `DATABASE_URL` line in `.env`, so it never runs twice.
-
-Then sign in with **your usual password**. Uploaded files stay where they are. XAMPP keeps its
-copy: once everything looks right, you can stop and uninstall XAMPP.
-
-If it says it **can't reach XAMPP's MySQL**: open XAMPP Control Panel → **Start** next to
-MySQL → run the update again. Nothing is changed until the move works. You can also run the
-move by itself with `npm run move-from-xampp`.
-
-**By hand instead** (only if the above didn't work): on the old version, **Back up now** →
-update → create a throwaway account → **Settings → Export & backups** → restore the backup
-marked **Manual** → type RESTORE → sign in with your old password.
-
----
-
 ## Everyday commands
 
 | Command | What it does |
