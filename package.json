@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
+    "test": "node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \"src/**/*.test.mts\"",
     "start": "next start -H 127.0.0.1 -p 3000",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",

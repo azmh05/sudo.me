@@ -58,8 +58,20 @@ export async function loginAction(
   const user = await db.user.findFirst();
   if (!user) redirect("/setup");
 
-  if (user.lockedUntil && user.lockedUntil > new Date()) {
-    const mins = Math.ceil((user.lockedUntil.getTime() - Date.now()) / 60000);
+  // Take one attempt in a single database step before checking the password, so guesses
+  // sent at the same moment can't all slip in under the limit.
+  const now = new Date();
+  const { count: allowed } = await db.user.updateMany({
+    where: {
+      id: user.id,
+      failedAttempts: { lt: MAX_ATTEMPTS },
+      OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
+    },
+    data: { failedAttempts: { increment: 1 } },
+  });
+  if (!allowed) {
+    const fresh = await db.user.findUnique({ where: { id: user.id }, select: { lockedUntil: true } });
+    const mins = Math.max(1, Math.ceil(((fresh?.lockedUntil?.getTime() ?? Date.now()) - Date.now()) / 60000));
     return {
       error: `Too many wrong attempts. Try again in ${mins} minute${mins === 1 ? "" : "s"}.`,
     };
@@ -70,17 +82,17 @@ export async function loginAction(
   const ua = await userAgent();
 
   if (!ok) {
-    const attempts = user.failedAttempts + 1;
-    const lock = attempts >= MAX_ATTEMPTS;
-    await db.user.update({
+    const { failedAttempts: attempts } = await db.user.findUniqueOrThrow({
       where: { id: user.id },
-      data: lock
-        ? {
-            failedAttempts: 0,
-            lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60000),
-          }
-        : { failedAttempts: attempts },
+      select: { failedAttempts: true },
     });
+    const lock = attempts >= MAX_ATTEMPTS;
+    if (lock) {
+      await db.user.update({
+        where: { id: user.id },
+        data: { failedAttempts: 0, lockedUntil: new Date(Date.now() + LOCK_MINUTES * 60000) },
+      });
+    }
     await db.loginLog.create({ data: { success: false, userAgent: ua } });
     await new Promise((r) => setTimeout(r, 600)); // slow down guessing
     return {
