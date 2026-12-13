@@ -47,8 +47,10 @@ export async function runChecks(now: Date) {
   const fresh = notes.filter((n) => !sentKeys.has(n.key)).slice(0, MAX_PER_MINUTE);
 
   for (const n of fresh) {
-    // Mark first, so a crash can't cause the same reminder to repeat.
-    await rawDb.notificationSent.create({ data: { key: n.key } }).catch(() => {});
+    // Mark first, so a crash can't cause the same reminder to repeat; if it can't be marked, don't
+    // send (otherwise it would go out again every minute).
+    const marked = await rawDb.notificationSent.create({ data: { key: n.key } }).then(() => true, () => false);
+    if (!marked) continue;
     await sendToAll({ title: n.title, body: n.body, url: n.url, tag: n.key });
   }
 }
