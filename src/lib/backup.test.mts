@@ -1,7 +1,7 @@
 // Backup then restore must give back exactly the same data and files.
 // Runs in a throwaway folder with a throwaway database, never data/hub.db.
 import { registerHooks } from "node:module";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -32,6 +32,10 @@ await writeFile(schemaPath, schema);
 execFileSync(path.join(repo, "node_modules/.bin/prisma"), ["migrate", "deploy", "--schema", schemaPath], { stdio: "ignore" });
 
 process.env.HUB_TEST_DB = `file:${dbFile}`;
+process.env.ENCRYPTION_KEY = "ab".repeat(32); // a dummy key, for the off-laptop copy
+const copyDir = path.join(tmp, "cloud-drive");
+await mkdir(copyDir);
+process.env.BACKUP_COPY_DIR = copyDir;
 process.chdir(tmp); // backups/ and storage/ are made in the folder the app runs from
 const { rawDb } = await import("./db.ts");
 const { TABLES, createBackup, restoreBackup, listBackups } = await import("./backup.ts");
@@ -48,11 +52,12 @@ const snapshot = async () => {
   return all;
 };
 
-test("restoring a backup brings back exactly the saved data and files", async (t) => {
-  t.after(async () => {
-    await rawDb.$disconnect();
-    await rm(tmp, { recursive: true, force: true });
-  });
+after(async () => {
+  await rawDb.$disconnect();
+  await rm(tmp, { recursive: true, force: true });
+});
+
+test("restoring a backup brings back exactly the saved data and files", async () => {
   const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
   // Some linked data across several tables, plus one stored file.
@@ -84,4 +89,35 @@ test("restoring a backup brings back exactly the saved data and files", async (t
   assert.equal(await readFile(path.join(filesDir, "a1b2.bin"), "utf8"), "original file");
   // A safety copy of the pre-restore state was made first.
   assert.ok((await listBackups()).some((b) => b.kind === "before-restore"));
+});
+
+test("daily backups are also copied, encrypted, to the off-laptop folder and can be restored from there", async () => {
+  await rawDb.account.create({ data: { name: "Secret Savings", type: "BANK" } });
+  const before = await snapshot();
+  const manual = await createBackup("manual");
+  assert.ok(!(await readdir(copyDir)).includes(manual), "only daily (automatic) backups are copied");
+
+  const name = await createBackup("auto");
+  const enc = await readFile(path.join(copyDir, name, "data.json.enc"));
+  assert.ok(!enc.includes("Secret Savings"), "the copy must be encrypted");
+  assert.deepEqual(await readdir(path.join(copyDir, name, "files")), ["a1b2.bin"]);
+
+  // Laptop lost: only the copy is left. Put it back into "backups" and restore it.
+  await rawDb.account.deleteMany({ where: { name: "Secret Savings" } });
+  await rm(path.join(tmp, "backups", name), { recursive: true });
+  await cp(path.join(copyDir, name), path.join(tmp, "backups", name), { recursive: true });
+  assert.ok((await listBackups()).some((b) => b.name === name), "the copied-back backup shows in the list");
+  await restoreBackup(name);
+  assert.deepEqual(await snapshot(), before);
+});
+
+test("a missing off-laptop folder doesn't stop the backup, and isn't created", async () => {
+  const missing = path.join(tmp, "drive-not-signed-in");
+  process.env.BACKUP_COPY_DIR = missing;
+  try {
+    assert.ok(await createBackup("auto"));
+    await assert.rejects(readdir(missing));
+  } finally {
+    process.env.BACKUP_COPY_DIR = copyDir;
+  }
 });
