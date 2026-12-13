@@ -1,0 +1,29 @@
+# Checks every pull request (and main) before Zakwan updates: types, tests, and the same
+# production build that update-hub runs. Free for public repos.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Placeholder only, so the build can load; the real one lives in each laptop's .env.
+      AUTH_SECRET: ci-placeholder-not-a-real-secret-0123456789
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
