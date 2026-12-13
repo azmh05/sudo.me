@@ -8,8 +8,9 @@ const nextConfig: NextConfig = {
   experimental: {
     serverActions: {
       bodySizeLimit: "10mb",
-      // Allow forms to work through your private Tailscale HTTPS address.
-      allowedOrigins: ["*.ts.net"],
+      // Allow forms to work through your private Tailscale HTTPS address. Set TAILSCALE_ADDRESS
+      // in .env to trust only your own laptop instead of every Tailscale address.
+      allowedOrigins: [process.env.TAILSCALE_ADDRESS || "*.ts.net"],
     },
   },
   async headers() {
