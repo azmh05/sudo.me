@@ -1,3 +1,4 @@
+import { requireUser } from "@/lib/auth";
 import { ItemList } from "@/components/planner/PlannerUI";
 import { formatDay, formatLongDate, todayISO } from "@/lib/dates";
 import { getOverdueTasks, getPlannerItems, getUndatedTasks, taskToItem } from "@/lib/planner";
@@ -6,6 +7,7 @@ import { addInterval } from "@/lib/schedule";
 export const metadata = { title: "Planner" };
 
 export default async function AgendaPage() {
+  await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
   const today = todayISO();
   const [items, overdue, undated] = await Promise.all([
     getPlannerItems(today, addInterval(today, "DAY", 7)),
