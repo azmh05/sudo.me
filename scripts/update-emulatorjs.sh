@@ -19,10 +19,14 @@ for f in "${FILES[@]}"; do
   mkdir -p "$TMP/$(dirname "$f")"
   curl -fsSL --retry 3 -o "$TMP/$f" "$SRC/$f"
 done
+# Turn off EmulatorJS's fallback that fetches and runs a core from its CDN when a local one fails to load.
+grep -q 'cdnFallback:!0' "$TMP/emulator.min.js" || { echo "cdnFallback switch not found in emulator.min.js: check it by hand" >&2; exit 1; }
+sed -i 's/cdnFallback:!0/cdnFallback:!1/g' "$TMP/emulator.min.js"
 curl -fsSL -o "$TMP/LICENSE" https://raw.githubusercontent.com/EmulatorJS/EmulatorJS/main/LICENSE
 {
   echo "EmulatorJS ($VERSION), saved $(date -u +%Y-%m-%d) from $SRC by scripts/update-emulatorjs.sh."
   echo "EmulatorJS is GPL-3.0 (see LICENSE here): https://github.com/EmulatorJS/EmulatorJS"
+  echo "Changed: emulator.min.js has cdnFallback:!0 set to !1, so a core is never fetched from the CDN."
   echo
   echo "sha256:"
   (cd "$TMP" && sha256sum "${FILES[@]}")
