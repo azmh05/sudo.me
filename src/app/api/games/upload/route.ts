@@ -1,7 +1,7 @@
 // Uploads a PSP game in pieces (each under the 10 MB request limit): ?step=start, then chunk (in order), then finish.
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { appendChunk, cancelUpload, finishUpload, startUpload } from "@/lib/game-storage";
+import { appendChunk, cancelUpload, finishUpload, removeGameFile, startUpload } from "@/lib/game-storage";
 import { CHUNK_BYTES, GAME_EXTENSIONS, cleanTitle } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
@@ -32,9 +32,12 @@ export async function POST(req: Request) {
     }
     if (step === "finish") {
       const done = await finishUpload(String(body.id ?? ""));
-      const game = await db.game.create({
-        data: { title: cleanTitle(done.name), originalName: done.name, storageName: done.storageName, sizeBytes: BigInt(done.size) },
-      });
+      const game = await db.game
+        .create({ data: { title: cleanTitle(done.name), originalName: done.name, storageName: done.storageName, sizeBytes: BigInt(done.size) } })
+        .catch(async (e) => {
+          await removeGameFile(done.storageName); // the file is already in place: don't leave it with no row
+          throw e;
+        });
       return Response.json({ game: { id: game.id, title: game.title } });
     }
     if (step === "cancel") {

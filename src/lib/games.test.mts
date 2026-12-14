@@ -7,6 +7,7 @@ import {
   cleanTitle,
   detectGameType,
   formatBytes,
+  mergeSaves,
   nextOffset,
   parseSavePack,
   toSavePack,
@@ -48,13 +49,17 @@ test("nextOffset: chunks must arrive in order, within the size and the chunk lim
 
 test("save packs round-trip and reject unsafe paths and oversize packs", () => {
   const files = new Map([
-    ["PSP/SAVEDATA/ULES00756/DATA.BIN", Buffer.from([1, 2, 3])],
-    ["PSP/SAVEDATA/ULES00756/ICON0.PNG", Buffer.from("png")],
+    ["PSP/SAVEDATA/ULES00756/DATA.BIN", { data: Buffer.from([1, 2, 3]), time: 1765700000000 }],
+    ["PSP/SAVEDATA/ULES00756/ICON0.PNG", { data: Buffer.from("png"), time: 0 }],
   ]);
   const back = parseSavePack(JSON.parse(JSON.stringify(toSavePack(files))));
   assert.ok(back);
   assert.deepEqual([...back.entries()], [...files.entries()]);
   assert.deepEqual(parseSavePack({ files: {} }), new Map());
+  assert.equal(parseSavePack({ files: { a: "eA==" } })?.get("a")?.time, 0, "a file without a time counts as oldest");
+  for (const t of [-1, "5", Infinity, null]) {
+    assert.equal(parseSavePack({ files: { a: "eA==" }, times: { a: t } }), null, `time ${String(t)} must be refused`);
+  }
 
   const b64 = Buffer.from("x").toString("base64");
   for (const bad of ["../x", "/x", "a/../b", "a\\b", "", "a//b", "a/\0b", "./a"]) {
@@ -65,6 +70,20 @@ test("save packs round-trip and reject unsafe paths and oversize packs", () => {
   }
   const big = Buffer.alloc(MAX_SAVE_BYTES + 1).toString("base64");
   assert.equal(parseSavePack({ files: { a: big } }), null);
+});
+
+test("mergeSaves: newest copy of each file wins, so an old or late upload never rolls a save back", () => {
+  const f = (text: string, time: number) => ({ data: Buffer.from(text), time });
+  const hub = new Map([["a", f("hub a, newer", 200)], ["b", f("hub b, older", 100)], ["c", f("only on hub", 50)]]);
+  const incoming = new Map([["a", f("device a, older", 150)], ["b", f("device b, newer", 300)], ["d", f("only on device", 10)]]);
+  const merged = mergeSaves(hub, incoming);
+  assert.equal(merged.get("a")?.data.toString(), "hub a, newer");
+  assert.equal(merged.get("b")?.data.toString(), "device b, newer");
+  assert.equal(merged.get("c")?.data.toString(), "only on hub");
+  assert.equal(merged.get("d")?.data.toString(), "only on device");
+  assert.equal(hub.get("b")?.data.toString(), "hub b, older", "inputs are not changed");
+  // Same time: the upload wins (it's the same save, sent again).
+  assert.equal(mergeSaves(new Map([["a", f("x", 5)]]), new Map([["a", f("y", 5)]])).get("a")?.data.toString(), "y");
 });
 
 test("formatBytes: readable sizes", () => {

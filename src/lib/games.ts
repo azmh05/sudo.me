@@ -36,26 +36,47 @@ function safePath(p: string): boolean {
   return p.split("/").every((seg) => seg !== "" && seg !== "." && seg !== "..");
 }
 
-// A save pack is { files: { "PSP/SAVEDATA/…/DATA.BIN": base64 } }: the emulator's save folder, relative paths only.
-export function parseSavePack(raw: unknown): Map<string, Buffer> | null {
+// A save pack is the emulator's save folder: { files: { "PPSSPP/PSP/SAVEDATA/…/DATA.BIN": base64 }, times: { same path: ms } }.
+// Relative paths only. The time is the file's last change, so each file can keep its newest copy (see mergeSaves).
+export type SaveFile = { data: Buffer; time: number };
+
+export function parseSavePack(raw: unknown): Map<string, SaveFile> | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const files = (raw as { files?: unknown }).files;
+  const { files, times = {} } = raw as { files?: unknown; times?: unknown };
   if (!files || typeof files !== "object" || Array.isArray(files)) return null;
-  const out = new Map<string, Buffer>();
+  if (!times || typeof times !== "object" || Array.isArray(times)) return null;
+  const out = new Map<string, SaveFile>();
   let total = 0;
   for (const [p, v] of Object.entries(files)) {
     if (!safePath(p) || typeof v !== "string" || !BASE64.test(v)) return null;
     total += Math.floor((v.length * 3) / 4); // checked before decoding, so a huge pack is never allocated
     if (total > MAX_SAVE_BYTES + 2) return null;
-    const data = Buffer.from(v, "base64");
-    out.set(p, data);
+    const time = Object.hasOwn(times, p) ? (times as Record<string, unknown>)[p] : 0;
+    if (typeof time !== "number" || !Number.isFinite(time) || time < 0) return null;
+    out.set(p, { data: Buffer.from(v, "base64"), time });
   }
-  if ([...out.values()].reduce((n, b) => n + b.length, 0) > MAX_SAVE_BYTES) return null;
+  if (saveBytes(out) > MAX_SAVE_BYTES) return null;
   return out;
 }
 
-export function toSavePack(files: Map<string, Buffer>): { files: Record<string, string> } {
-  return { files: Object.fromEntries([...files].map(([p, b]) => [p, b.toString("base64")])) };
+export function toSavePack(files: Map<string, SaveFile>): { files: Record<string, string>; times: Record<string, number> } {
+  const entries = [...files];
+  return {
+    files: Object.fromEntries(entries.map(([p, f]) => [p, f.data.toString("base64")])),
+    times: Object.fromEntries(entries.map(([p, f]) => [p, f.time])),
+  };
+}
+
+export const saveBytes = (files: Map<string, SaveFile>) => [...files.values()].reduce((n, f) => n + f.data.length, 0);
+
+// The hub's save and an upload, file by file: the newer copy wins (the upload on a tie), and files only one side
+// has are kept. So a device with an old save, or an upload that arrives late, never rolls a newer save back.
+// shortcut: times come from each device's clock, so a device whose clock is far behind loses ties it should win;
+// fine for one owner's devices, use a server-issued version if saves ever go wrong.
+export function mergeSaves(hub: Map<string, SaveFile>, incoming: Map<string, SaveFile>): Map<string, SaveFile> {
+  const out = new Map(hub);
+  for (const [p, f] of incoming) if (f.time >= (out.get(p)?.time ?? -1)) out.set(p, f);
+  return out;
 }
 
 export function formatBytes(n: number): string {
