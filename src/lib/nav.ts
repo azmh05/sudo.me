@@ -2,6 +2,7 @@ import {
   CalendarCheck,
   ChartCandlestick,
   FolderLock,
+  Gamepad2,
   HeartPulse,
   LayoutDashboard,
   Music,
@@ -41,6 +42,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/records", label: "Records", icon: FolderLock },
       { href: "/profile", label: "Profile", icon: UserRound },
       { href: "/music", label: "Music", icon: Music },
+      { href: "/games", label: "Games", icon: Gamepad2 },
     ],
   },
 ];

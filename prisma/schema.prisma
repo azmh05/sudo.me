@@ -606,3 +606,24 @@ model StockWatch {
   name      String
   createdAt DateTime @default(now())
 }
+
+// ---------- Games ----------
+// A PSP game the owner uploaded (their own copy). The file is in storage/games/<storageName>, never in the
+// database, git or backups.
+model Game {
+  id           Int       @id @default(autoincrement())
+  title        String
+  originalName String
+  storageName  String    @unique
+  sizeBytes    BigInt
+  createdAt    DateTime  @default(now())
+  save         GameSave?
+}
+
+// The game's in-game save folder from the emulator (a JSON save pack, see src/lib/games.ts).
+model GameSave {
+  gameId    Int      @id
+  data      Bytes
+  updatedAt DateTime @updatedAt
+  game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}
