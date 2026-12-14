@@ -48,7 +48,7 @@ const tables = rawDb as unknown as Record<string, { findMany: (a?: unknown) => P
 const KEYED_BY_KEY = new Set(["appSetting", "notificationSent"]); // these use `key`, not `id`
 const snapshot = async () => {
   const all: Record<string, unknown[]> = {};
-  for (const t of TABLES) all[t] = await tables[t].findMany({ orderBy: KEYED_BY_KEY.has(t) ? { key: "asc" } : { id: "asc" } });
+  for (const t of TABLES) all[t] = await tables[t].findMany({ orderBy: KEYED_BY_KEY.has(t) ? { key: "asc" } : t === "gameSave" ? { gameId: "asc" } : { id: "asc" } });
   return all;
 };
 
@@ -68,6 +68,9 @@ test("restoring a backup brings back exactly the saved data and files", async ()
   const bill = await rawDb.bill.create({ data: { name: "Electric", amount: 12050, nextDueDate: day("2027-01-01") } });
   await rawDb.billPayment.create({ data: { billId: bill.id, dueDate: day("2026-12-01"), paidDate: day("2026-12-01"), amount: 12050, transactionId: tx.id } });
   await rawDb.journalEntry.create({ data: { date: day("2026-12-01"), content: "encrypted text" } });
+  // A game bigger than 2 GB (BigInt) with an in-game save (bytes): neither fits in plain JSON.
+  const game = await rawDb.game.create({ data: { title: "Game", originalName: "Game.iso", storageName: `${"0".repeat(32)}.bin`, sizeBytes: 3n * 1024n ** 3n } });
+  await rawDb.gameSave.create({ data: { gameId: game.id, data: Buffer.from([0, 255, 1, 2]) } });
   const filesDir = path.join(tmp, "storage", "records");
   await mkdir(filesDir, { recursive: true });
   await writeFile(path.join(filesDir, "a1b2.bin"), "original file");
@@ -79,6 +82,7 @@ test("restoring a backup brings back exactly the saved data and files", async ()
   await rawDb.billPayment.deleteMany();
   await rawDb.bill.update({ where: { id: bill.id }, data: { name: "Changed" } });
   await rawDb.account.create({ data: { name: "Extra", type: "CASH" } });
+  await rawDb.gameSave.update({ where: { gameId: game.id }, data: { data: Buffer.from("newer save") } });
   await writeFile(path.join(filesDir, "a1b2.bin"), "changed file");
   await writeFile(path.join(filesDir, "new.bin"), "added after backup");
 
