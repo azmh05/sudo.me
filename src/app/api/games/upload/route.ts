@@ -24,6 +24,10 @@ export async function POST(req: Request) {
     if (step === "start") {
       const name = String(body.name ?? "").slice(0, 255);
       if (!GAME_EXTENSIONS.some((e) => name.toLowerCase().endsWith(e))) return bad("Choose a PSP game file (.iso or .cso).");
+      // same file name and size: almost surely the same game, and a second copy wastes a gigabyte or more
+      const size = Number(body.size);
+      if (Number.isInteger(size) && (await db.game.findFirst({ where: { originalName: name, sizeBytes: BigInt(size) } })))
+        return bad("You've already added this game.");
       return Response.json({ id: await startUpload(name, Number(body.size)) });
     }
     if (step === "finish") {

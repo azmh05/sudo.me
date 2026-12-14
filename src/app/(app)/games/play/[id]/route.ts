@@ -6,7 +6,10 @@ import { db } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
-const EJS = "https://cdn.emulatorjs.org/4.2.3/data/"; // pinned: a new emulator version could change the save hooks below
+// The 4.2.3 release's PSP core draws game text as blocks (seen in Manhunt 2); nightly draws it right, and its core
+// won't run on 4.2.3. The save hooks below rely on the saveDatabaseLoaded and saveSaveFiles events.
+// shortcut: nightly is rebuilt over time, so it isn't pinned; pin the first release after 4.2.3 (4.3.0 or later) once it ships.
+const EJS = "https://cdn.emulatorjs.org/nightly/data/";
 const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -25,12 +28,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   html,body{margin:0;height:100%;background:#000;color:#fff;font:14px system-ui,sans-serif}
   #bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;gap:12px;align-items:center;padding:8px 12px;background:rgba(0,0,0,.6)}
   #bar a{color:#fff;text-decoration:none}#bar a:focus-visible{outline:2px solid #fff;outline-offset:2px}
-  #save{margin-left:auto;opacity:.8}#game{position:fixed;inset:40px 0 0 0}
+  #save{margin-left:auto;opacity:.8}#stage{position:fixed;inset:40px 0 0 0}
 </style>
 </head>
 <body>
 <div id="bar"><a href="/games">← Back to hub</a><span>${html(game.title)}</span><span id="save" role="status" aria-live="polite"></span></div>
-<div id="game"></div>
+<div id="stage"><div id="game"></div></div><!-- the emulator makes #game 100% tall, so the stage sets the space -->
 <script>
   const SAVE_URL = "/api/games/${game.id}/save";
   const DIR = "/data/saves";
