@@ -1,9 +1,10 @@
 EmulatorJS (nightly), saved 2026-12-14 from https://cdn.emulatorjs.org/nightly/data by scripts/update-emulatorjs.sh.
 EmulatorJS is GPL-3.0 (see LICENSE here): https://github.com/EmulatorJS/EmulatorJS
+Changed: emulator.min.js has cdnFallback:!0 set to !1, so a core is never fetched from the CDN.
 
 sha256:
 32371c536fa5c793ef80bb87a2b89e4022c891c68d9d4d562bd2818a26ce005d  loader.js
-6386797afc2ea5fc47ebe1a6efd374b8f039150e5ef0d4ab43f009b399863456  emulator.min.js
+92e77beab81d30cdbc325949dece76bb4e78610b02f1cb43bc035e85a3cc6bc2  emulator.min.js
 183f83f82a85c7fbf212863506700efe62c0646dba4c4acafcac432de9235248  emulator.min.css
 d8991427000a96fb97daefdb62178071e9bbff911760706148e584ae8d69f9e7  version.json
 a1cd13efdedf83f3141d2fb1c6d7276adc6fdab98ee5b46155234d9a35235b5e  cores/reports/ppsspp.json

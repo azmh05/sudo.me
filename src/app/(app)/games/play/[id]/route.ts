@@ -51,9 +51,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     }
     return out;
   }
+  // Only this game's files go up: the ones its hub save holds, and any changed since this page opened. The folder is
+  // shared by every game, so the rest belong to other games.
+  // shortcut: a file deleted in-game stays on the hub, and a file saved while the hub was unreachable goes up only
+  // once the game changes it again; track files per game if either matters.
+  const opened = Date.now(), mine = new Set();
   const pack = (files) => {
     const out = { files: {}, times: {} };
-    for (const [rel, f] of Object.entries(files)) { out.files[rel] = f.d; out.times[rel] = f.t; }
+    for (const [rel, f] of Object.entries(files)) {
+      if (!mine.has(rel) && f.t < opened) continue;
+      out.files[rel] = f.d; out.times[rel] = f.t;
+    }
     return JSON.stringify(out);
   };
 
@@ -62,27 +70,34 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   function restore(FS) {
     FSref = FS;
     if (!hub) { status("Couldn't load your save from the hub: saves stay in this browser for now"); return; }
-    const local = walk(FS, DIR, "", {});
-    let n = 0;
-    for (const [rel, data] of Object.entries(hub.files || {})) {
-      const t = (hub.times || {})[rel] || 0;
-      if (local[rel] && local[rel].t >= t) continue; // this browser's copy is as new or newer
-      let d = DIR;
-      for (const part of rel.split("/").slice(0, -1)) { d += "/" + part; if (!FS.analyzePath(d).exists) FS.mkdir(d); }
-      FS.writeFile(DIR + "/" + rel, unb64(data));
-      if (t && FS.utime) FS.utime(DIR + "/" + rel, t, t); // keep the hub's time, so it isn't mistaken for a newer change
-      n++;
+    // EmulatorJS doesn't catch errors from this hook: one thrown here would stop the game from loading.
+    try {
+      const local = walk(FS, DIR, "", {});
+      let n = 0;
+      for (const [rel, data] of Object.entries(hub.files || {})) {
+        mine.add(rel);
+        const t = (hub.times || {})[rel] || 0;
+        if (local[rel] && local[rel].t >= t) continue; // this browser's copy is as new or newer
+        let d = DIR;
+        for (const part of rel.split("/").slice(0, -1)) { d += "/" + part; if (!FS.analyzePath(d).exists) FS.mkdir(d); }
+        FS.writeFile(DIR + "/" + rel, unb64(data));
+        if (t && FS.utime) FS.utime(DIR + "/" + rel, t, t); // keep the hub's time, so it isn't mistaken for a newer change
+        n++;
+      }
+      last = pack(walk(FS, DIR, "", {}));
+      if (n) status("Save restored from the hub");
+    } catch (e) {
+      hub = null; // a half-restored folder must not be uploaded over the hub's copy
+      status("Couldn't restore your save from the hub: saves stay in this browser for now");
     }
-    last = pack(walk(FS, DIR, "", {}));
-    if (n) status("Save restored from the hub");
   }
   // One upload at a time; the hub also keeps the newest copy of each file, so a late upload can't roll a save back.
   function upload() {
     queue = queue.then(async () => {
       if (!FSref || !hub) return; // never upload when the hub's save couldn't be loaded: it could replace a newer one
-      const body = pack(walk(FSref, DIR, "", {}));
-      if (body === last || body === '{"files":{},"times":{}}') return;
-      try {
+      try { // everything inside, so one error can't break the queue for the rest of the session
+        const body = pack(walk(FSref, DIR, "", {}));
+        if (body === last || body === '{"files":{},"times":{}}') return;
         const r = await fetch(SAVE_URL, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
         if (!r.ok) throw new Error(String(r.status));
         last = body; status("Saved to the hub " + new Date().toLocaleTimeString());
