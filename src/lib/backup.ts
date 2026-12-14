@@ -25,7 +25,23 @@ export const TABLES = [
   "pushSubscription", "appSetting", "notificationPrefs", "notificationSent",
   "musicTrack", "musicPlaylist", "musicPlaylistItem",
   "stockWatch",
+  "game", "gameSave", // the game list and in-game saves; the game files themselves are not backed up
 ] as const;
+
+// JSON has no BigInt or bytes (Game.sizeBytes, GameSave.data): tag them on the way out, untag on the way back.
+function toJson(this: Record<string, unknown>, key: string, value: unknown) {
+  const v = this[key];
+  if (typeof v === "bigint") return { $bigint: v.toString() };
+  if (v instanceof Uint8Array) return { $bytes: Buffer.from(v).toString("base64") };
+  return value;
+}
+function fromJson(_key: string, v: unknown) {
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    if (typeof (v as { $bigint?: unknown }).$bigint === "string") return BigInt((v as { $bigint: string }).$bigint);
+    if (typeof (v as { $bytes?: unknown }).$bytes === "string") return Buffer.from((v as { $bytes: string }).$bytes, "base64");
+  }
+  return v;
+}
 
 type Delegate = {
   findMany: (args?: unknown) => Promise<unknown[]>;
@@ -60,7 +76,7 @@ export async function createBackup(kind: BackupInfo["kind"] = "manual", { tidy =
   for (const t of TABLES) tables[t] = await tablesOf(rawDb)[t].findMany();
   await writeFile(
     path.join(dir, "data.json"),
-    JSON.stringify({ app: "sudo.me", version: 1, createdAt: new Date().toISOString(), tables }),
+    JSON.stringify({ app: "sudo.me", version: 1, createdAt: new Date().toISOString(), tables }, toJson),
   );
   if (await exists(STORAGE_DIR)) await cp(STORAGE_DIR, path.join(dir, "files"), { recursive: true });
 
@@ -124,7 +140,7 @@ export async function readBackupData(name: string) {
 // Replaces EVERYTHING with the backup. A safety backup of the current data is made first.
 export async function restoreBackup(name: string) {
   if (!isBackupName(name)) throw new Error("Invalid backup name.");
-  const parsed = JSON.parse((await readBackupData(name)).toString("utf8")) as {
+  const parsed = JSON.parse((await readBackupData(name)).toString("utf8"), fromJson) as {
     app?: string;
     version?: number;
     tables?: Record<string, unknown[]>;
