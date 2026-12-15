@@ -25,6 +25,7 @@ export const TABLES = [
   "attachment", // receipts and files on bill payments, records, vehicle services and Profile entries
   "pushSubscription", "appSetting", "notificationPrefs", "notificationSent", "appNotification",
   "musicTrack", "musicPlaylist", "musicPlaylistItem",
+  "vaultMeta", "vaultCategory", "vaultItem", // vault items stay encrypted in backups
   "stockWatch",
   "game", "gameSave", // the game list and in-game saves; the game files themselves are not backed up
 ] as const;
