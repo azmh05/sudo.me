@@ -674,3 +674,34 @@ model GameSave {
   updatedAt DateTime @updatedAt
   game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
 }
+
+// ---- Vault: logins, PINs and private notes ----
+// Everything you type into an item is encrypted (AES-256-GCM) with a key made from your
+// vault password. The key is never saved: forget the vault password and the items can't be opened.
+model VaultMeta {
+  id        Int      @id @default(1)
+  salt      String // base64, for scrypt
+  check     String // a known text encrypted with the key, to tell if the vault password is right
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model VaultCategory {
+  id        Int         @id @default(autoincrement())
+  name      String      @unique
+  icon      String      @default("key-round")
+  sortOrder Int         @default(0)
+  createdAt DateTime    @default(now())
+  items     VaultItem[]
+}
+
+model VaultItem {
+  id         Int            @id @default(autoincrement())
+  categoryId Int?
+  data       String // base64 of iv | tag | encrypted JSON (name, username, website, note, fields)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+  category   VaultCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@index([categoryId])
+}
