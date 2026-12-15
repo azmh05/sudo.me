@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Paperclip } from "lucide-react";
 import { useCallback, useState } from "react";
 import { formatDay } from "@/lib/dates";
 import type { AccountOption, CategoryOption, TxRow } from "@/lib/types";
@@ -10,7 +10,7 @@ import { TransactionForm } from "./TransactionForm";
 
 const ICON = { INCOME: ArrowDownLeft, EXPENSE: ArrowUpRight, TRANSFER: ArrowLeftRight };
 
-export function TxLine({ row, onClick }: { row: TxRow; onClick?: () => void }) {
+export function TxLine({ row, onClick, flat = false }: { row: TxRow; onClick?: () => void; flat?: boolean }) {
   const Icon = ICON[row.type];
   const title =
     row.type === "TRANSFER" ? "Transfer" : row.categoryName ?? row.note ?? (row.type === "INCOME" ? "Income" : "Expense");
@@ -24,23 +24,26 @@ export function TxLine({ row, onClick }: { row: TxRow; onClick?: () => void }) {
       type="button"
       onClick={onClick}
       disabled={!onClick}
-      className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors enabled:hover:bg-subtle/60"
+      className={cn("flex w-full items-center gap-3 py-2.5 text-left transition-colors enabled:hover:bg-subtle/40", !flat && "px-5")}
     >
       <span
         className={cn(
-          "grid size-9 shrink-0 place-items-center rounded-full",
+          "grid size-8 shrink-0 place-items-center rounded-full",
           row.type === "INCOME" ? "bg-positive/10 text-positive" : "bg-subtle text-muted",
         )}
       >
         <Icon className="size-[18px]" strokeWidth={1.75} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-medium">{title}</span>
-        <span className="block truncate text-[13px] text-muted">{sub}</span>
+        <span className="flex items-center gap-1.5 truncate text-[14px]">
+          {title}
+          {row.files.length + row.billFiles.length > 0 && <Paperclip className="size-3.5 shrink-0 text-faint" strokeWidth={1.75} aria-label="Has a receipt" />}
+        </span>
+        <span className="block truncate text-[12px] text-faint">{sub}</span>
       </span>
       <span
         className={cn(
-          "shrink-0 text-[14px] font-medium tabular-nums",
+          "shrink-0 text-[14px] tabular-nums",
           row.type === "INCOME" && "text-positive",
           row.type === "TRANSFER" && "text-muted",
         )}

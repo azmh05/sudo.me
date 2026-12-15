@@ -70,7 +70,7 @@ export function NewMenu({
             <CalendarDays className={icon} strokeWidth={1.75} /> Event
           </button>
           <div className="my-1 border-t border-line" />
-          <Link href="/bills?new=1" className={row} onClick={() => setMenu(false)}>
+          <Link href="/finance/bills?new=1" className={row} onClick={() => setMenu(false)}>
             <Receipt className={icon} strokeWidth={1.75} /> Bill
           </Link>
           <Link href="/goals?new=1" className={row} onClick={() => setMenu(false)}>

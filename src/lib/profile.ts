@@ -1,3 +1,4 @@
+import { toAttachmentRow } from "./attachments";
 import { db } from "./db";
 import { dateToISO } from "./dates";
 import type { ProfileEntryRow, ProfileInfoRow } from "./types";
@@ -5,7 +6,10 @@ import type { ProfileEntryRow, ProfileInfoRow } from "./types";
 export async function getProfile() {
   const [info, entries, photos] = await Promise.all([
     db.profileInfo.findUnique({ where: { id: 1 } }),
-    db.profileEntry.findMany({ orderBy: [{ current: "desc" }, { startDate: "desc" }, { createdAt: "desc" }] }),
+    db.profileEntry.findMany({
+      orderBy: [{ current: "desc" }, { startDate: "desc" }, { createdAt: "desc" }],
+      include: { attachments: { orderBy: { id: "asc" } } },
+    }),
     db.profilePhoto.findMany({ orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true } }),
   ]);
 
@@ -30,6 +34,7 @@ export async function getProfile() {
     endDate: e.endDate ? dateToISO(e.endDate) : null,
     current: e.current,
     description: e.description,
+    files: e.attachments.map(toAttachmentRow),
   }));
 
   return {

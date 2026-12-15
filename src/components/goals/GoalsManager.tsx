@@ -9,7 +9,7 @@ import { senToInput } from "@/lib/money";
 import type { ActionResult, GoalRow } from "@/lib/types";
 import { cn, formatRM, formatSignedRM, percent } from "@/lib/utils";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
-import { EmptyState, Progress } from "../ui";
+import { EmptyState, Progress, StatCard, StatStrip } from "../ui";
 import { MoneyInput } from "../MoneyInput";
 import { useOpenNewFromUrl } from "@/lib/use-open-new";
 
@@ -41,18 +41,10 @@ export function GoalsManager({ goals, avgSpending }: { goals: GoalRow[]; avgSpen
   return (
     <>
       {active.length > 0 && (
-        <div className="mb-4 grid grid-cols-2 gap-4">
-          <div className="card p-5">
-            <p className="text-[13px] text-muted">Saved across goals</p>
-            <p className="mt-2 text-[22px] font-semibold tracking-tight tabular-nums sm:text-[24px]">{formatRM(totalSaved)}</p>
-            <p className="mt-1 text-[12px] text-muted">of {formatRM(totalTarget)} · {percent(totalSaved, totalTarget)}%</p>
-          </div>
-          <div className="card p-5">
-            <p className="text-[13px] text-muted">To stay on track</p>
-            <p className="mt-2 text-[22px] font-semibold tracking-tight tabular-nums sm:text-[24px]">{formatRM(perMonth)}</p>
-            <p className="mt-1 text-[12px] text-muted">per month, for goals with a date</p>
-          </div>
-        </div>
+        <StatStrip className="mb-8 @3xl:grid-cols-2">
+          <StatCard label="Saved across goals" value={formatRM(totalSaved)} hint={`of ${formatRM(totalTarget)} · ${percent(totalSaved, totalTarget)}%`} />
+          <StatCard label="To stay on track" value={formatRM(perMonth)} hint="per month, for goals with a date" />
+        </StatStrip>
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 @5xl:grid-cols-3">

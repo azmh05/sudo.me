@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useTransition } from "react";
-import { setFavourite } from "@/app/actions/music";
+import { moreLike, notePlay, setFavourite } from "@/app/actions/music";
+import { lockState } from "@/lib/lock-state";
 import type { Track } from "@/lib/music-types";
 import { MiniPlayer } from "./MiniPlayer";
 import { NowPlayingPopup } from "./NowPlayingPopup";
@@ -129,6 +130,7 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
   const queueRef = useRef<Track[]>([]);
   const indexRef = useRef(0);
   const modeRef = useRef<"tracks" | "list">("tracks");
+  const addingRef = useRef(false);
 
   const [current, setCurrent] = useState<NowPlaying | null>(null);
   const [mode, setMode] = useState<"tracks" | "list">("tracks");
@@ -196,6 +198,22 @@ export function MusicProvider({ favouriteIds, children }: { favouriteIds: string
       setLoading(true);
       updatePos();
       p.loadVideoById(t.videoId);
+      if (lockState.locked) return; // signed out behind the lock screen: just keep playing
+      void notePlay(t).catch(() => {});
+      // Up next: on the last song of the list, add more songs like it (unless Repeat is on).
+      const q = queueRef.current;
+      if (i === q.length - 1 && repeatRef.current === "off" && !addingRef.current) {
+        addingRef.current = true;
+        void moreLike(t, q.map((x) => x.videoId))
+          .then((more) => {
+            if (more.length && queueRef.current === q) {
+              queueRef.current = [...q, ...more];
+              updatePos();
+            }
+          })
+          .catch(() => {})
+          .finally(() => (addingRef.current = false));
+      }
     },
     [updatePos],
   );

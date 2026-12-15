@@ -22,7 +22,8 @@ export const TABLES = [
   "vehicle", "vehicleItem", "vehicleServiceLog", "personalRecord", "recordFile",
   "healthCheckup", "healthAppointment", "healthProfile", "task", "plannerEvent",
   "journalEntry", "profilePhoto", "profileInfo", "profileEntry",
-  "pushSubscription", "appSetting", "notificationPrefs", "notificationSent",
+  "attachment", // receipts and files on bill payments, records, vehicle services and Profile entries
+  "pushSubscription", "appSetting", "notificationPrefs", "notificationSent", "appNotification",
   "musicTrack", "musicPlaylist", "musicPlaylistItem",
   "stockWatch",
   "game", "gameSave", // the game list and in-game saves; the game files themselves are not backed up

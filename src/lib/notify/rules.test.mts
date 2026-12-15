@@ -18,7 +18,7 @@ const { collectNotes } = await import("./rules.ts");
 type Data = Parameters<typeof collectNotes>[1];
 
 const prefs = { bills: true, upkeep: true, documents: true, health: true, planner: true, dailySummary: false, summaryTime: "08:00", overdueTasks: true };
-const empty: Data = { bills: [], upkeep: [], documents: [], checkups: [], appointments: [], tasks: [], events: [], overdueTasks: 0 };
+const empty: Data = { bills: [], documents: [], checkups: [], appointments: [], tasks: [], events: [], overdueTasks: 0 };
 const at = (iso: string, time: string) => {
   const [y, m, d] = iso.split("-").map(Number);
   const [h, mi] = time.split(":").map(Number);
@@ -51,7 +51,21 @@ test("a reminder missed while the laptop was off is skipped after 6 hours", () =
 test("a task with no time and '1 day before' is reminded the morning before", () => {
   const tasks = [{ id: 1, title: "Renew road tax", dueDate: "2026-12-16", dueTime: null, remindMinutes: 1440 }];
   assert.deepEqual(titles(at("2026-12-15", "08:00"), { tasks }), ["Tomorrow: Renew road tax"]);
-  assert.deepEqual(titles(at("2026-12-16", "08:00"), { tasks }), []);
+  assert.deepEqual(titles(at("2026-12-16", "08:00"), { tasks }), ["Today: Renew road tax"]);
+});
+
+test("tasks and events with no reminder chosen are still reminded when they are due", () => {
+  const tasks = [
+    { id: 1, title: "Submit assignment", dueDate: "2026-12-16", dueTime: null, remindMinutes: null },
+    { id: 2, title: "Gym", dueDate: "2026-12-16", dueTime: "18:00", remindMinutes: null },
+  ];
+  assert.deepEqual(titles(at("2026-12-15", "09:00"), { tasks }), []);
+  assert.deepEqual(titles(at("2026-12-16", "08:00"), { tasks }), ["Today: Submit assignment"]);
+  assert.deepEqual(titles(at("2026-12-16", "18:00"), { tasks }), ["Today: Submit assignment", "Gym"]);
+  const events = [{ id: 1, title: "Class", date: "2026-12-16", startTime: "14:00", location: null, remindMinutes: 30 }];
+  assert.deepEqual(titles(at("2026-12-16", "13:30"), { events }), ["Class"]); // 30 minutes before
+  const both = collectNotes(at("2026-12-16", "14:00"), { ...empty, events }, prefs).map((n) => n.key);
+  assert.equal(new Set(both).size, both.length); // the early and the on-time reminder have their own keys
 });
 
 test("appointments get a day-before and an hour-before reminder", () => {

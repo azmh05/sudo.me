@@ -12,8 +12,11 @@ const rm = new Intl.NumberFormat("en-MY", {
   minimumFractionDigits: 2,
 });
 
-export function formatRM(sen: number) {
-  return rm.format(sen / 100);
+const rmWhole = new Intl.NumberFormat("en-MY", { style: "currency", currency: "MYR", maximumFractionDigits: 0 });
+
+// "RM 12.50"; with { cents: false } "RM 13" (rounded), for short labels.
+export function formatRM(sen: number, { cents = true }: { cents?: boolean } = {}) {
+  return (cents ? rm : rmWhole).format(sen / 100);
 }
 
 // "+RM 50.00" for income, "−RM 12.50" for spending.

@@ -82,21 +82,21 @@ const PRIORITY_LABEL = { HIGH: "High", NORMAL: "Normal", LOW: "Low" } as const;
 
 // ---------- Item list (agenda / day view) ----------
 
-export function ItemList({ items, empty, showDate = false }: { items: PlannerItem[]; empty?: string; showDate?: boolean }) {
+export function ItemList({ items, empty, showDate = false, flat = false }: { items: PlannerItem[]; empty?: string; showDate?: boolean; flat?: boolean }) {
   const { setEditing, modal } = usePlannerEditor();
 
   if (!items.length) return empty ? <p className="px-5 py-4 text-[13px] text-muted">{empty}</p> : null;
 
   return (
     <>
-      <ul className="divide-y divide-line">
+      <ul className={flat ? undefined : "divide-y divide-line"}>
         {items.map((it) => {
           const timeLabel = it.kind === "task" && it.time ? formatTime(it.time) : null;
           const sub = [showDate ? formatDay(it.date) : null, timeLabel, it.sub].filter(Boolean).join(" · ");
           const body = (
             <>
               <span className="min-w-0 flex-1">
-                <span className={cn("flex items-center gap-1.5 truncate text-[14px] font-medium", it.task?.done && "text-muted line-through")}>
+                <span className={cn("flex items-center gap-1.5 truncate text-[14px]", !flat && "font-medium", it.task?.done && "text-muted line-through")}>
                   {it.task?.priority === "HIGH" && !it.task.done && <Flag className="size-3.5 shrink-0 text-negative" strokeWidth={2} />}
                   <span className="truncate">{it.title}</span>
                 </span>
@@ -106,7 +106,7 @@ export function ItemList({ items, empty, showDate = false }: { items: PlannerIte
             </>
           );
           return (
-            <li key={it.key} className="flex items-center gap-3 px-5 py-2.5">
+            <li key={it.key} className={flat ? "row-line py-1.5" : "flex items-center gap-3 px-5 py-2.5"}>
               {it.kind === "task" && it.task ? (
                 <TaskCheck task={it.task} />
               ) : (

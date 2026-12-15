@@ -12,35 +12,31 @@ export function CashflowChart({
 
   return (
     <div>
-      <div className="mb-4 flex items-center gap-4 text-[12px] text-muted">
-        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Income</span>
-        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-sand" />Spending</span>
-      </div>
-      <div className="relative flex h-44 items-end gap-2 sm:gap-4">
-        {empty && (
-          <p className="absolute inset-0 grid place-items-center text-[13px] text-muted">No records in these months yet</p>
-        )}
-        {data.map((d) => (
-          <div key={d.key} className="flex h-full flex-1 flex-col justify-end">
-            <div className="flex flex-1 items-end justify-center gap-1">
-              <div
-                title={`Income ${formatRM(d.income)}`}
-                className="w-full max-w-5 rounded-t-[7px] bg-accent transition-[height] duration-500"
-                style={{ height: `${(d.income / max) * 100}%`, minHeight: d.income ? 3 : 0 }}
-              />
-              <div
-                title={`Spending ${formatRM(d.expense)}`}
-                className="w-full max-w-5 rounded-t-[7px] bg-sand transition-[height] duration-500"
-                style={{ height: `${(d.expense / max) * 100}%`, minHeight: d.expense ? 3 : 0 }}
-              />
-            </div>
+      <div className="relative flex h-[150px] items-end gap-3 border-b border-line px-1.5 sm:gap-[22px]">
+        {empty && <p className="absolute inset-0 grid place-items-center text-[13px] text-faint">No records in these months yet</p>}
+        {data.map((d, i) => (
+          <div key={d.key} className="flex h-full flex-1 items-end justify-center gap-1">
+            <div
+              title={`Income ${formatRM(d.income)}`}
+              className={`w-full rounded-t-[3px] transition-[height] duration-500 ${i === data.length - 1 ? "bg-accent" : "bg-ink"}`}
+              style={{ height: `${(d.income / max) * 100}%`, minHeight: d.income ? 3 : 0 }}
+            />
+            <div
+              title={`Spending ${formatRM(d.expense)}`}
+              className="w-full rounded-t-[3px] bg-sand transition-[height] duration-500"
+              style={{ height: `${(d.expense / max) * 100}%`, minHeight: d.expense ? 3 : 0 }}
+            />
           </div>
         ))}
       </div>
-      <div className="mt-2 flex gap-2 border-t border-line pt-2 sm:gap-4">
+      <div className="mt-2 flex gap-3 sm:gap-[22px]">
         {data.map((d) => (
-          <span key={d.key} className="flex-1 text-center text-[12px] text-muted">{d.label}</span>
+          <span key={d.key} className="flex-1 text-center text-[11.5px] text-faint">{d.label}</span>
         ))}
+      </div>
+      <div className="mt-3 flex items-center gap-4 text-[12px] text-muted">
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-ink" />Income</span>
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-sand" />Spending</span>
       </div>
     </div>
   );
@@ -53,18 +49,16 @@ export function CategoryBars({ items, limit = 6 }: { items: { name: string; amou
   const rows = rest > 0 ? [...shown, { name: "Everything else", amount: rest }] : shown;
 
   return (
-    <ul className="space-y-3.5">
+    <ul>
       {rows.map((i) => (
-        <li key={i.name}>
-          <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
-            <span className="truncate">{i.name}</span>
-            <span className="shrink-0 tabular-nums text-muted">
-              {formatRM(i.amount)} · {percent(i.amount, total)}%
-            </span>
+        <li key={i.name} className="grid h-10 grid-cols-[minmax(0,110px)_1fr_auto] items-center gap-3.5 text-[14px]">
+          <span className="truncate">{i.name}</span>
+          <div className="h-1 overflow-hidden rounded-full bg-sand">
+            <div className="h-full rounded-full bg-ink" style={{ width: `${percent(i.amount, total)}%` }} />
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-subtle">
-            <div className="h-full rounded-full bg-accent/80" style={{ width: `${percent(i.amount, total)}%` }} />
-          </div>
+          <span className="whitespace-nowrap text-right tabular-nums text-muted">
+            {formatRM(i.amount, { cents: false })} · {percent(i.amount, total)}%
+          </span>
         </li>
       ))}
     </ul>

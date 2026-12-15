@@ -1,3 +1,4 @@
+import type { AttachmentRow } from "./attachments";
 // Shared types and labels — safe to use in both server and browser code.
 
 export type TxKind = "INCOME" | "EXPENSE" | "TRANSFER";
@@ -28,6 +29,8 @@ export type TxRow = {
   categoryId: number | null;
   categoryName: string | null;
   note: string | null;
+  files: AttachmentRow[]; // receipts attached to this record
+  billFiles: AttachmentRow[]; // receipts on the bill payment that created it (read-only here)
 };
 
 export type ActionResult = { ok?: boolean; error?: string; message?: string; id?: number; value?: string } | undefined;
@@ -61,21 +64,8 @@ export type BillRow = {
   categoryName: string | null;
   note: string | null;
   active: boolean;
-  payments: { id: number; dueDate: string; paidDate: string; amount: number; recorded: boolean }[];
-};
-
-export type MaintenanceRow = {
-  id: number;
-  name: string;
-  groupLabel: string | null;
-  intervalValue: number | null;
-  intervalUnit: "DAY" | "WEEK" | "MONTH" | "YEAR" | null;
-  lastDoneDate: string | null;
-  nextDueDate: string | null;
-  remindDays: number;
-  note: string | null;
-  active: boolean;
-  logs: { id: number; doneDate: string; cost: number | null; note: string | null }[];
+  accountName?: string | null;
+  payments: { id: number; dueDate: string; paidDate: string; amount: number; recorded: boolean; files: AttachmentRow[] }[];
 };
 
 export type GoalRow = {
@@ -112,7 +102,7 @@ export type VehicleItemRow = {
   nextDueKm: number | null;
   note: string | null;
   active: boolean;
-  logs: { id: number; doneDate: string; odometer: number; cost: number | null; note: string | null }[];
+  logs: { id: number; doneDate: string; odometer: number; cost: number | null; note: string | null; files: AttachmentRow[] }[];
 };
 
 export type VehicleRow = {
@@ -301,4 +291,5 @@ export type ProfileEntryRow = {
   endDate: string | null;
   current: boolean;
   description: string | null;
+  files: AttachmentRow[];
 };
