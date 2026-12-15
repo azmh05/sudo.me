@@ -148,7 +148,7 @@ export function SearchSuggest({
         aria-autocomplete="list"
       />
       {open && !disabled && items.length > 0 && (
-        <div role="listbox" className="card absolute inset-x-0 top-full z-30 mt-1.5 max-h-[60vh] overflow-y-auto p-1.5">
+        <div role="listbox" className="pop absolute inset-x-0 top-full z-30 mt-1.5 max-h-[60vh] overflow-y-auto p-1.5">
           {recentItems.length > 0 && <p className="px-3 pb-1 pt-1.5 text-[12px] text-muted">Recent</p>}
           {recentItems.map((text) => {
             const i = ++n;

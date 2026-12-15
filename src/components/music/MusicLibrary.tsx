@@ -610,7 +610,7 @@ function TrackRow({ track, onPlay, ownLists, playlistId, number }: { track: Trac
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <ListPlus className="size-4" strokeWidth={1.75} />}
             </summary>
-            <div className="card absolute right-0 top-full z-20 mt-1 w-52 p-1.5">
+            <div className="pop absolute right-0 top-full z-20 mt-1 w-52 p-1.5">
               <p className="px-2.5 pb-1 pt-1.5 text-[12px] text-muted">Add to playlist</p>
               {ownLists.map((p) => (
                 <button key={p.id} type="button" onClick={() => add(p.id)} className="block w-full truncate rounded-lg px-2.5 py-2 text-left text-[14px] hover:bg-subtle">

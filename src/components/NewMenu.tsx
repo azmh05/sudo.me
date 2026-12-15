@@ -58,7 +58,7 @@ export function NewMenu({
       {menu && (
         <div
           role="menu"
-          className="card absolute right-0 top-[calc(100%+6px)] z-50 w-60 p-1.5 shadow-xl"
+          className="pop absolute right-0 top-[calc(100%+6px)] z-50 w-60 p-1.5"
         >
           <button type="button" className={row} onClick={pick(() => setTxOpen(true))}>
             <ArrowLeftRight className={icon} strokeWidth={1.75} /> Income or expense
