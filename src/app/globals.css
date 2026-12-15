@@ -98,6 +98,10 @@
 @utility card {
   @apply rounded-xl border border-line bg-transparent;
 }
+/* Menus, drop-downs and floating bars: solid, so text behind never shows through. */
+@utility pop {
+  @apply rounded-xl border border-line bg-surface shadow-[var(--pop-shadow)];
+}
 @utility card-hover {
   @apply transition duration-200 ease-out hover:-translate-y-px hover:border-[color-mix(in_oklab,var(--ink)_18%,var(--line))];
 }

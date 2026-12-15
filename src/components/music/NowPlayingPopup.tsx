@@ -93,7 +93,7 @@ export function NowPlayingPopup() {
               <MoreHorizontal className="size-5" strokeWidth={1.75} />
             </button>
             {menu === "more" && (
-              <div role="menu" className="card absolute right-0 top-full z-10 mt-1 w-52 p-1.5 shadow-xl">
+              <div role="menu" className="pop absolute right-0 top-full z-10 mt-1 w-52 p-1.5">
                 <button
                   type="button"
                   role="menuitem"
@@ -375,7 +375,7 @@ function AddToPlaylistMenu({ track, onDone }: { track: { videoId: string; title:
   }, []);
 
   return (
-    <div className="card absolute bottom-full left-0 z-10 mb-2 w-56 p-1.5 shadow-xl">
+    <div className="pop absolute bottom-full left-0 z-10 mb-2 w-56 p-1.5">
       <p className="px-3 pb-1 pt-1.5 text-[12px] text-muted">{msg ?? "Add to playlist"}</p>
       {lists === null ? (
         <div className="grid h-12 place-items-center text-muted">
