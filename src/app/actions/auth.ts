@@ -7,6 +7,7 @@ import { rawDb as db } from "@/lib/db";
 import { describeDevice } from "@/lib/device";
 import { checkOwnerPassword } from "@/lib/password-check";
 import { notifyNewLogin } from "@/lib/notify/push";
+import { lockVault } from "@/lib/vault";
 import {
   SESSION_COOKIE,
   sessionCookieOptions,
@@ -63,6 +64,7 @@ export async function loginAction(
 }
 
 export async function logoutAction() {
+  lockVault();
   (await cookies()).delete(SESSION_COOKIE);
   redirect("/login");
 }

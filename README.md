@@ -217,6 +217,19 @@ have one). **Brave:** turn on brave://settings/privacy → "Use Google services 
   log a vehicle service, or add a Profile entry. Files are stored encrypted.
 - The font (Geist) is bundled in `src/app/fonts`, so nothing loads from the internet.
 
+## Vault
+
+The **Vault** page (menu: Me) keeps logins, PINs and private notes, grouped by category.
+
+- It has its **own password** (not your sign-in password). Everything in it is encrypted with a key
+  made from that password; the key is only kept in memory while the vault is open.
+- **If you forget the vault password, the vault can't be opened**, not even from a backup. Write it down
+  somewhere safe. You can change it from the vault page (Change vault password).
+- Secret fields stay hidden until you tap the eye (they hide again after 20 seconds). Copy puts the value
+  on the clipboard and clears it after 30 seconds.
+- The vault locks after 5 minutes without use, when you tap **Lock vault**, on sign-out and on auto-lock.
+- Backups include the vault, still encrypted.
+
 ## Music
 
 The **Music** page (menu: Me) plays songs from YouTube inside the Hub.
