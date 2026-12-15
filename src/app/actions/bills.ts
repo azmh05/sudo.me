@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { attachFile, checkFile, removeAttachmentFiles } from "@/lib/attachments";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { dateToISO, isoToDate, todayISO } from "@/lib/dates";
@@ -81,6 +82,8 @@ export async function setBillActive(id: number, active: boolean): Promise<Action
 // Payment history goes with it; expense records it created stay in Finance.
 export async function deleteBill(id: number): Promise<ActionResult> {
   await requireUser();
+  const payments = await db.billPayment.findMany({ where: { billId: id }, select: { id: true } });
+  await removeAttachmentFiles({ billPaymentId: { in: payments.map((p) => p.id) } });
   await db.bill.deleteMany({ where: { id } });
   return done("Bill deleted.");
 }
@@ -99,12 +102,16 @@ export async function payBill(_prev: ActionResult, fd: FormData): Promise<Action
   const record = fd.get("record") === "on";
   const accountId = await validAccount(optId(fd, "accountId"));
   if (record && !accountId) return { error: "Choose the account you paid from." };
+  const receipt = fd.get("receipt");
+  const fileError = checkFile(receipt);
+  if (fileError) return { error: fileError };
 
   const [unit, n] = freqToInterval(bill.frequency);
   const nextDue = isoToDate(addInterval(dateToISO(bill.nextDueDate), unit, n, bill.dueDay))!;
 
+  let paymentId = 0;
   try {
-    await db.$transaction(async (tx) => {
+    paymentId = await db.$transaction(async (tx) => {
       // Move the due date only if nobody else just did (e.g. "Paid" tapped on two devices at once).
       // If they did, this throws P2025 and nothing below is saved.
       await tx.bill.update({ where: { id: bill.id, nextDueDate: bill.nextDueDate }, data: { nextDueDate: nextDue } });
@@ -120,14 +127,21 @@ export async function payBill(_prev: ActionResult, fd: FormData): Promise<Action
             },
           })
         : null;
-      await tx.billPayment.create({
+      const p = await tx.billPayment.create({
         data: { billId: bill.id, dueDate: bill.nextDueDate, paidDate, amount, transactionId: t?.id ?? null },
       });
+      return p.id;
     });
   } catch (e) {
     if ((e as { code?: string }).code === "P2025")
       return { error: "This bill was just marked as paid (maybe on another device). Refresh to see it." };
     throw e;
+  }
+  // The receipt is saved after the payment; if it fails, the payment stays and you can attach it again.
+  const attachError = await attachFile("billPayment", paymentId, receipt);
+  if (attachError) {
+    done();
+    return { error: `Marked as paid, but the receipt wasn't saved: ${attachError}` };
   }
   return done("Marked as paid.");
 }
@@ -141,6 +155,7 @@ export async function undoLastPayment(billId: number): Promise<ActionResult> {
   });
   if (!last) return { error: "There's no payment to undo." };
 
+  await removeAttachmentFiles({ billPaymentId: last.id });
   await db.$transaction(async (tx) => {
     await tx.billPayment.delete({ where: { id: last.id } });
     if (last.transactionId) await tx.transaction.deleteMany({ where: { id: last.transactionId } });
@@ -161,88 +176,3 @@ function readInterval(fd: FormData): { value: number | null; unit: Unit | null }
   return { value, unit };
 }
 
-export async function saveMaintenance(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
-  await requireUser();
-  const id = optId(fd, "id");
-  const name = str(fd, "name");
-  if (!name) return { error: "Give it a name, e.g. Motorcycle service." };
-  if (name.length > 80) return { error: "Name is too long." };
-
-  const interval = readInterval(fd);
-  if ("error" in interval) return { error: interval.error };
-
-  const lastRaw = str(fd, "lastDoneDate");
-  const nextRaw = str(fd, "nextDueDate");
-  const lastDoneDate = lastRaw ? isoToDate(lastRaw) : null;
-  if (lastRaw && !lastDoneDate) return { error: "Last done date isn't valid." };
-  let nextDueDate = nextRaw ? isoToDate(nextRaw) : null;
-  if (nextRaw && !nextDueDate) return { error: "Next due date isn't valid." };
-
-  // Work out the next date from the last one, if only that was given.
-  if (!nextDueDate && lastDoneDate && interval.value && interval.unit) {
-    nextDueDate = isoToDate(addInterval(dateToISO(lastDoneDate), interval.unit, interval.value));
-  }
-
-  const data = {
-    name,
-    groupLabel: str(fd, "groupLabel").slice(0, 40) || null,
-    intervalValue: interval.value,
-    intervalUnit: interval.unit,
-    lastDoneDate,
-    nextDueDate,
-    remindDays: remindDaysOf(fd),
-    note: str(fd, "note").slice(0, 255) || null,
-  };
-
-  if (id) await db.maintenanceItem.update({ where: { id }, data });
-  else await db.maintenanceItem.create({ data });
-  return done();
-}
-
-export async function setMaintenanceActive(id: number, active: boolean): Promise<ActionResult> {
-  await requireUser();
-  await db.maintenanceItem.update({ where: { id }, data: { active } });
-  return done(active ? "Resumed." : "Paused.");
-}
-
-export async function deleteMaintenance(id: number): Promise<ActionResult> {
-  await requireUser();
-  await db.maintenanceItem.deleteMany({ where: { id } });
-  return done("Deleted.");
-}
-
-export async function markMaintenanceDone(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
-  await requireUser();
-  const item = await db.maintenanceItem.findUnique({ where: { id: optId(fd, "itemId") ?? 0 } });
-  if (!item) return { error: "This item no longer exists." };
-
-  const doneDate = isoToDate(str(fd, "doneDate") || todayISO());
-  if (!doneDate) return { error: "Choose the date it was done." };
-
-  const costRaw = str(fd, "cost");
-  const cost = costRaw ? parseAmount(costRaw) : null;
-  if (costRaw && (cost === null || cost <= 0)) return { error: "Cost should look like 85.00" };
-
-  const record = fd.get("record") === "on" && cost !== null;
-  const accountId = await validAccount(optId(fd, "accountId"));
-  if (record && !accountId) return { error: "Choose the account you paid from." };
-  const categoryId = await validExpenseCategory(optId(fd, "categoryId"));
-
-  const nextRaw = str(fd, "nextDueDate");
-  let nextDueDate = nextRaw ? isoToDate(nextRaw) : null;
-  if (!nextDueDate && item.intervalValue && item.intervalUnit) {
-    nextDueDate = isoToDate(addInterval(dateToISO(doneDate), item.intervalUnit, item.intervalValue));
-  }
-  const note = str(fd, "note").slice(0, 255) || null;
-
-  await db.$transaction(async (tx) => {
-    const t = record
-      ? await tx.transaction.create({
-          data: { type: "EXPENSE", amount: cost!, date: doneDate, accountId: accountId!, categoryId, note: note ?? item.name },
-        })
-      : null;
-    await tx.maintenanceLog.create({ data: { itemId: item.id, doneDate, cost, note, transactionId: t?.id ?? null } });
-    await tx.maintenanceItem.update({ where: { id: item.id }, data: { lastDoneDate: doneDate, nextDueDate } });
-  });
-  return done("Marked as done.");
-}

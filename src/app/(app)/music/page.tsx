@@ -10,7 +10,7 @@ export default async function MusicPage() {
   const { favourites, playlists } = await getMusicLibrary();
   return (
     <>
-      <PageHeader title="Music" description="Search songs, keep your favourites and play them while you use the Hub." />
+      <PageHeader title="Music" />
       <MusicLibrary favourites={favourites} playlists={playlists} canSearch={hasYouTubeKey()} />
     </>
   );

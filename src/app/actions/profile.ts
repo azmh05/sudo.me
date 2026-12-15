@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { attachFile, checkFile, removeAttachmentFiles } from "@/lib/attachments";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { hasEncryptionKey } from "@/lib/crypto";
@@ -71,13 +72,21 @@ export async function saveProfileEntry(_prev: ActionResult, fd: FormData): Promi
     current,
     description: opt(fd, "description", 5000),
   };
-  if (id) await db.profileEntry.update({ where: { id }, data });
-  else await db.profileEntry.create({ data });
+  const file = fd.get("file");
+  const fileError = checkFile(file);
+  if (fileError) return { error: fileError };
+  const savedId = id ? (await db.profileEntry.update({ where: { id }, data })).id : (await db.profileEntry.create({ data })).id;
+  const attachError = await attachFile("profileEntry", savedId, file);
+  if (attachError) {
+    done();
+    return { error: `Saved, but the file wasn't attached: ${attachError}` };
+  }
   return done();
 }
 
 export async function deleteProfileEntry(id: number): Promise<ActionResult> {
   await requireUser();
+  await removeAttachmentFiles({ profileEntryId: id });
   await db.profileEntry.deleteMany({ where: { id } });
   return done("Deleted.");
 }

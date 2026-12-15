@@ -17,7 +17,6 @@ export type Prefs = {
 
 export type NotifyData = {
   bills: { id: number; name: string; amount: number; nextDueDate: string; remindDays: number }[];
-  upkeep: { id: number; name: string; nextDueDate: string; remindDays: number }[];
   documents: { id: number; title: string; expiryDate: string; remindDays: number }[];
   checkups: { id: number; name: string; nextDueDate: string; bookLeadDays: number; booked: boolean }[];
   appointments: { id: number; title: string; date: string; time: string | null; place: string | null }[]; // still BOOKED
@@ -60,18 +59,9 @@ export function collectNotes(now: Date, data: NotifyData, prefs: Prefs): Note[] 
     if (prefs.bills) {
       for (const b of data.bills) {
         const d = days(b.nextDueDate);
-        if (d < 0) notes.push({ key: `bill:${b.id}:${b.nextDueDate}:overdue`, title: `${b.name} is overdue`, body: `${formatRM(b.amount)} was due ${formatDay(b.nextDueDate)}. Mark it paid once settled.`, url: "/bills" });
-        else if (d === 0) notes.push({ key: `bill:${b.id}:${b.nextDueDate}:due`, title: `${b.name} is due today`, body: formatRM(b.amount), url: "/bills" });
-        else if (d <= b.remindDays) notes.push({ key: `bill:${b.id}:${b.nextDueDate}:remind`, title: `${b.name} due ${inDays(d)}`, body: `${formatRM(b.amount)} · ${formatDay(b.nextDueDate)}`, url: "/bills" });
-      }
-    }
-
-    if (prefs.upkeep) {
-      for (const u of data.upkeep) {
-        const d = days(u.nextDueDate);
-        if (d < 0) notes.push({ key: `upkeep:${u.id}:${u.nextDueDate}:overdue`, title: `${u.name} is overdue`, body: `It was due ${formatDay(u.nextDueDate)}.`, url: "/bills/maintenance" });
-        else if (d === 0) notes.push({ key: `upkeep:${u.id}:${u.nextDueDate}:due`, title: `${u.name} is due today`, body: "Home & Devices", url: "/bills/maintenance" });
-        else if (d <= u.remindDays) notes.push({ key: `upkeep:${u.id}:${u.nextDueDate}:remind`, title: `${u.name} due ${inDays(d)}`, body: formatDay(u.nextDueDate), url: "/bills/maintenance" });
+        if (d < 0) notes.push({ key: `bill:${b.id}:${b.nextDueDate}:overdue`, title: `${b.name} is overdue`, body: `${formatRM(b.amount)} was due ${formatDay(b.nextDueDate)}. Mark it paid once settled.`, url: "/finance/bills" });
+        else if (d === 0) notes.push({ key: `bill:${b.id}:${b.nextDueDate}:due`, title: `${b.name} is due today`, body: formatRM(b.amount), url: "/finance/bills" });
+        else if (d <= b.remindDays) notes.push({ key: `bill:${b.id}:${b.nextDueDate}:remind`, title: `${b.name} due ${inDays(d)}`, body: `${formatRM(b.amount)} · ${formatDay(b.nextDueDate)}`, url: "/finance/bills" });
       }
     }
 
@@ -100,16 +90,19 @@ export function collectNotes(now: Date, data: NotifyData, prefs: Prefs): Note[] 
     }
 
     if (prefs.planner) {
-      // Items with a date but no time: remind in the morning (the day before for "1 day before").
+      // Items with a date but no time: a reminder on the morning of the day, plus the morning
+      // before when "1 day before" was chosen. (Before, nothing was sent unless a reminder was set.)
       for (const t of data.tasks) {
-        if (t.dueTime || t.remindMinutes === null) continue;
-        const fireDay = t.remindMinutes === 1440 ? addInterval(t.dueDate, "DAY", -1) : t.dueDate;
-        if (fireDay === today) notes.push({ key: `task:${t.id}:${t.dueDate}:morning`, title: t.dueDate === today ? `Today: ${t.title}` : `Tomorrow: ${t.title}`, body: "Task", url: "/planner" });
+        if (t.dueTime) continue;
+        if (t.dueDate === today) notes.push({ key: `task:${t.id}:${t.dueDate}:morning`, title: `Today: ${t.title}`, body: "Task due today", url: "/planner" });
+        else if (t.remindMinutes === 1440 && t.dueDate === tomorrow)
+          notes.push({ key: `task:${t.id}:${t.dueDate}:eve`, title: `Tomorrow: ${t.title}`, body: "Task", url: "/planner" });
       }
       for (const e of data.events) {
-        if (e.startTime || e.remindMinutes === null) continue;
-        const fireDay = e.remindMinutes === 1440 ? addInterval(e.date, "DAY", -1) : e.date;
-        if (fireDay === today) notes.push({ key: `event:${e.id}:${e.date}:allday`, title: e.date === today ? `Today: ${e.title}` : `Tomorrow: ${e.title}`, body: e.location ?? "All-day event", url: "/planner" });
+        if (e.startTime) continue;
+        if (e.date === today) notes.push({ key: `event:${e.id}:${e.date}:allday`, title: `Today: ${e.title}`, body: e.location ?? "All-day event", url: "/planner" });
+        else if (e.remindMinutes === 1440 && e.date === tomorrow)
+          notes.push({ key: `event:${e.id}:${e.date}:eve`, title: `Tomorrow: ${e.title}`, body: e.location ?? "All-day event", url: "/planner" });
       }
     }
 
@@ -137,15 +130,18 @@ export function collectNotes(now: Date, data: NotifyData, prefs: Prefs): Note[] 
   };
 
   if (prefs.planner) {
+    // The chosen early reminder (if any), and always one when the time itself arrives.
     for (const e of data.events) {
-      if (!e.startTime || e.remindMinutes === null) continue;
-      timed(`event:${e.id}:${e.date}:${e.startTime}:${e.remindMinutes}`, e.date, e.startTime, e.remindMinutes, e.title,
-        [`${leadLabel(e.remindMinutes)} · ${formatTime(e.startTime)}`, e.location].filter(Boolean).join(" · "), "/planner");
+      if (!e.startTime) continue;
+      for (const lead of new Set([e.remindMinutes ?? 0, 0]))
+        timed(`event:${e.id}:${e.date}:${e.startTime}:${lead}`, e.date, e.startTime, lead, e.title,
+          [`${leadLabel(lead)} · ${formatTime(e.startTime)}`, e.location].filter(Boolean).join(" · "), "/planner");
     }
     for (const t of data.tasks) {
-      if (!t.dueTime || t.remindMinutes === null) continue;
-      timed(`task:${t.id}:${t.dueDate}:${t.dueTime}:${t.remindMinutes}`, t.dueDate, t.dueTime, t.remindMinutes, t.title,
-        `${leadLabel(t.remindMinutes)} · due ${formatTime(t.dueTime)}`, "/planner");
+      if (!t.dueTime) continue;
+      for (const lead of new Set([t.remindMinutes ?? 0, 0]))
+        timed(`task:${t.id}:${t.dueDate}:${t.dueTime}:${lead}`, t.dueDate, t.dueTime, lead, t.title,
+          `${leadLabel(lead)} · due ${formatTime(t.dueTime)}`, "/planner");
     }
   }
 

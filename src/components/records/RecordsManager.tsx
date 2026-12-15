@@ -38,7 +38,7 @@ import {
 import { cn } from "@/lib/utils";
 import { DueBadge } from "../DueBadge";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
-import { EmptyState } from "../ui";
+import { EmptyState, StatCard, StatStrip } from "../ui";
 import { useOpenNewFromUrl } from "@/lib/use-open-new";
 
 const ICON: Record<RecordCategoryKey, LucideIcon> = {
@@ -99,20 +99,11 @@ export function RecordsManager({ records, keyReady }: { records: RecordRow[]; ke
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-3 gap-3 sm:gap-4">
-        {[
-          { label: "Records", value: records.length },
-          { label: "Expiring soon", value: attention.length - expired },
-          { label: "Expired", value: expired },
-        ].map((s) => (
-          <div key={s.label} className="card p-4 sm:p-5">
-            <p className="text-[12px] text-muted sm:text-[13px]">{s.label}</p>
-            <p className={cn("mt-1 text-[22px] font-semibold tabular-nums sm:text-[24px]", s.label === "Expired" && s.value > 0 && "text-negative")}>
-              {s.value}
-            </p>
-          </div>
-        ))}
-      </div>
+      <StatStrip className="mb-8 grid-cols-3 @3xl:grid-cols-3">
+        <StatCard label="Records" value={String(records.length)} />
+        <StatCard label="Expiring soon" value={String(attention.length - expired)} />
+        <StatCard label="Expired" value={String(expired)} hint={expired > 0 ? <span className="text-negative">Renew these</span> : undefined} />
+      </StatStrip>
 
       {attention.length > 0 && (
         <div className="card mb-4 overflow-hidden">

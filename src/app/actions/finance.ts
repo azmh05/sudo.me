@@ -2,6 +2,7 @@
 
 import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
+import { attachFile, checkFile, removeAttachmentFiles } from "@/lib/attachments";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isoToDate } from "@/lib/dates";
@@ -65,19 +66,29 @@ export async function saveTransaction(_prev: ActionResult, fd: FormData): Promis
 
   const note = str(fd, "note").slice(0, 255) || null;
   const data = { type, amount, date, accountId, toAccountId, categoryId, note };
+  const receipt = fd.get("receipt");
+  const fileError = checkFile(receipt);
+  if (fileError) return { error: fileError };
 
+  let savedId = id;
   if (id) {
     const exists = await db.transaction.findUnique({ where: { id } });
     if (!exists) return { error: "This record was already deleted." };
     await db.transaction.update({ where: { id }, data });
   } else {
-    await db.transaction.create({ data });
+    savedId = (await db.transaction.create({ data })).id;
+  }
+  const attachError = await attachFile("transaction", savedId!, receipt);
+  if (attachError) {
+    done();
+    return { error: `Saved, but the file wasn't attached: ${attachError}` };
   }
   return done();
 }
 
 export async function deleteTransaction(id: number): Promise<ActionResult> {
   await requireUser();
+  await removeAttachmentFiles({ transactionId: id });
   await db.transaction.deleteMany({ where: { id } });
   return done();
 }

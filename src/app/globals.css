@@ -2,52 +2,58 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------- Design tokens: "Midnight" ---------- */
-/* Light mode: soft greys with one orange accent. */
+/* ---------- Design tokens: "Clean" (concept A) ---------- */
+/* Light mode: white, hairline lines, one orange accent. */
 :root {
-  --bg: #f6f6f4;
+  --bg: #ffffff;
+  --side: #fafaf9;
   --surface: #ffffff;
-  --subtle: #f0f0ee;
-  --line: #e6e6e2;
+  --subtle: #f2f2f3;
+  --line: #ececee;
   --ink: #18181b;
-  --muted: #6e6e78;
-  --accent: #e8925a;
-  --accent-ink: #1a120c;
-  --sand: #d6d6d1;
-  --positive: #23935a;
-  --negative: #d4503c;
+  --muted: #71717a;
+  --faint: #a1a1aa;
+  --accent: #e07a2e;
+  --accent-ink: #ffffff;
+  --sand: #e4e4e7;
+  --positive: #1f9d5c;
+  --negative: #d6453a;
   --warning: #b7791f;
-  --spark: #e8925a;
+  --spark: #e07a2e;
   --hero-from: #ffffff;
   --hero-to: #ffffff;
   --hero-ink: #18181b;
-  --hero-line: #e6e6e2;
-  --panel: rgb(255 255 255 / 0.6);
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.03);
+  --hero-line: #ececee;
+  --panel: #fafaf9;
+  --shadow: none;
+  --pop-shadow: 0 20px 50px rgb(0 0 0 / 0.12);
   color-scheme: light;
 }
 
-/* Dark mode (the default): near-black with the same orange accent. */
+/* Dark mode (the default): near-black, same layout. */
 .dark {
-  --bg: #0e0e10;
-  --surface: #16161a;
-  --subtle: #1f1f24;
-  --line: #27272e;
-  --ink: #ececf0;
-  --muted: #8a8a96;
+  --bg: #0f0f11;
+  --side: #0f0f11;
+  --surface: #141417;
+  --subtle: #1a1a1e;
+  --line: #232328;
+  --ink: #ededef;
+  --muted: #85858f;
+  --faint: #5a5a63;
   --accent: #f0a875;
   --accent-ink: #1a120c;
-  --sand: #34343c;
+  --sand: #2a2a30;
   --positive: #7fd3a0;
   --negative: #ff8a7a;
   --warning: #f2c46d;
   --spark: #f0a875;
-  --hero-from: #16161a;
-  --hero-to: #16161a;
-  --hero-ink: #ececf0;
-  --hero-line: #27272e;
-  --panel: rgb(22 22 26 / 0.6);
+  --hero-from: #0f0f11;
+  --hero-to: #0f0f11;
+  --hero-ink: #ededef;
+  --hero-line: #232328;
+  --panel: #0f0f11;
   --shadow: none;
+  --pop-shadow: 0 20px 50px rgb(0 0 0 / 0.45);
   color-scheme: dark;
 }
 
@@ -64,6 +70,8 @@
   --color-negative: var(--negative);
   --color-warning: var(--warning);
   --color-sand: var(--sand);
+  --color-faint: var(--faint);
+  --color-side: var(--side);
   --font-sans: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   --font-brand: var(--font-logo), var(--font-body), ui-sans-serif, sans-serif;
 }
@@ -86,9 +94,9 @@
   }
 }
 
+/* Concept A: no filled boxes, just a hairline outline. */
 @utility card {
-  @apply rounded-2xl border border-line bg-surface;
-  box-shadow: var(--shadow);
+  @apply rounded-xl border border-line bg-transparent;
 }
 @utility card-hover {
   @apply transition duration-200 ease-out hover:-translate-y-px hover:border-[color-mix(in_oklab,var(--ink)_18%,var(--line))];
@@ -97,37 +105,64 @@
   @apply mb-1.5 block text-[13px] font-medium text-muted;
 }
 @utility input {
-  @apply h-11 w-full rounded-xl border border-line bg-surface px-3.5 text-[15px] text-ink outline-none transition placeholder:text-muted/60 focus:border-[color-mix(in_oklab,var(--ink)_35%,var(--line))];
+  @apply h-10 w-full rounded-[9px] border border-line bg-transparent px-3 text-[14px] text-ink outline-none transition placeholder:text-muted/60 focus:border-[color-mix(in_oklab,var(--ink)_35%,var(--line))];
 }
 @utility btn {
-  @apply inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-4 text-[15px] font-medium transition duration-150 disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[9px] px-3.5 text-[13.5px] font-medium transition duration-150 disabled:cursor-not-allowed disabled:opacity-60;
 }
 @utility btn-primary {
-  @apply btn bg-accent text-accent-ink hover:opacity-90 active:scale-[0.99];
+  @apply btn bg-ink text-bg hover:opacity-90 active:scale-[0.99];
 }
 @utility btn-ghost {
   @apply btn text-muted hover:bg-subtle hover:text-ink;
 }
+@utility btn-outline {
+  @apply btn border border-line text-ink hover:bg-subtle;
+}
 @utility eyebrow {
-  @apply text-[12px] font-medium uppercase tracking-[0.09em] text-muted;
+  @apply text-[11px] font-medium uppercase tracking-[0.1em] text-faint;
 }
 /* Page titles and section titles: tight, semibold sans. */
 @utility title-page {
-  @apply text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] sm:text-[30px];
+  @apply text-[24px] font-medium leading-[1.15] tracking-[-0.025em] sm:text-[26px];
 }
 @utility title-section {
-  @apply text-[18px] font-semibold leading-tight tracking-[-0.015em];
+  @apply text-[13.5px] font-medium leading-tight;
 }
-/* The highlight card, e.g. total balance: a card with a soft orange glow. */
+/* The highlight card, e.g. total balance: same flat outline as every other card. */
 @utility card-hero {
-  @apply rounded-2xl border;
-  background:
-    radial-gradient(120% 90% at 100% 0%, color-mix(in oklab, var(--accent) 16%, transparent), transparent 60%),
-    linear-gradient(145deg, var(--hero-from), var(--hero-to));
-  border-color: var(--hero-line);
+  @apply rounded-xl border border-line;
   color: var(--hero-ink);
-  box-shadow: var(--shadow);
 }
+/* A row in a list: hairline under it. */
+@utility row-line {
+  @apply flex min-h-[46px] items-center gap-3 border-b border-line;
+}
+/* The strip of big numbers at the top of a page (balance, income …). */
+@utility stat-strip {
+  @apply grid border-y border-line;
+}
+/* Gentle entrance animations (Profile). Turned off when the laptop asks for reduced motion. */
+@keyframes up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  70% { transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes draw {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 0%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--accent) 22%, transparent); }
+}
+.anim-up { animation: up 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-pop { animation: pop 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.anim-glow { animation: pop 0.7s 0.1s both, glow 2.6s 1.2s infinite; }
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
@@ -168,13 +203,6 @@
   body {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-  }
-}
-
-/* Dashboard blocks that duplicate the Today panel hide while the panel is on screen. */
-@media (min-width: 80rem) {
-  [data-today="on"] .today-fallback {
-    display: none;
   }
 }
 

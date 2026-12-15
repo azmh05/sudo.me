@@ -199,23 +199,34 @@ The Hub itself only listens on the laptop (127.0.0.1), so nobody on the same Wi-
 Open **Settings → Notifications** on each device (on iPhone, from the Home Screen icon) →
 **Turn on notifications** → **Send a test**. Choose what you want to be notified about on the same page.
 Notifications are sent by the laptop, so they only go out while it's on and awake.
+Every reminder also lands in the **bell** at the top right, even if push notifications are off.
+Tasks and events with a date get a reminder on the morning they are due (and at their time, if they
+have one). **Brave:** turn on brave://settings/privacy → "Use Google services for push messaging".
 
 ## Look & layout
 
-- **Left menu:** grouped (Home · Money · Life · Me), with **+ New** to add anything and
-  **Search** at the top. The « button at the bottom shrinks it to icons; » brings it back.
-- **Search:** press **Ctrl + K** anywhere to jump to a page or find a bill, goal, task,
-  record, event or appointment by name.
-- **Today panel (right):** this month's calendar, today's tasks and what's coming up.
-  Shows on wide windows; **Hide ›** tucks it away and the **Today** tab brings it back.
-- Light and dark mode: the moon/sun button next to your name.
-- Fonts (Crimson Text and DM Sans) are bundled in `src/app/fonts`, so nothing loads from the internet.
+- **Left menu:** page names grouped (Home · Money · Life · Me), with **Settings** at the bottom.
+  Bills live in **Finance → Bills**; **Maintenance** is for your vehicles.
+- **Top bar:** **Search** (or **Ctrl + K**) to jump to a page or find a bill, goal, task,
+  record, event or appointment by name; the **bell** for reminders; **+ New**; and your
+  **picture**, which opens **Profile**, Settings and **Lock now**.
+- **Theme:** Settings → Theme (Dark, Light or Auto).
+- **Auto-lock** (Settings → Security) shows a lock screen after the time you pick. Music keeps
+  playing; type your password to carry on where you were.
+- **Receipts and files:** attach a PDF or photo when you mark a bill paid, add a transaction,
+  log a vehicle service, or add a Profile entry. Files are stored encrypted.
+- The font (Geist) is bundled in `src/app/fonts`, so nothing loads from the internet.
 
 ## Music
 
 The **Music** page (menu: Me) plays songs from YouTube inside the Hub.
 
-- **Search** a song, click it to play. Tap the **heart** to keep it in **Favourites**.
+- **Home:** mood chips, **Quick picks** (the songs you play most) and **Because you played…**
+  (more from the artist of your last song, with their albums).
+- **Search** shows a **Top result** (the artist), songs and **albums**. Open the artist to see their
+  top songs and albums; open an album to play it in order. Each search uses about 2% of the free
+  daily YouTube limit (around 50 searches a day); the same words searched again that day are free.
+- **Up next:** when your list runs out, the Hub adds more songs like the last one (not when Repeat is on).
 - While you type, the search box suggests your **recent searches**, your **saved songs**, and
   **YouTube's suggested words**. These don't use your daily search limit; only pressing Search does.
 - **Playlists:** make your own (use the add-to-playlist button next to a song), or
@@ -241,33 +252,6 @@ Search needs a free key from Google (about 100 searches a day; playing songs doe
 7. Run `scripts\windows\update-hub.cmd` (Linux: `scripts/linux/update-hub.sh`).
 
 No credit card is needed. Keep the key private, like the other values in `.env`.
-
-### Stocks: Finnhub API key
-
-The **Stocks** page shows US stock prices, analyst ratings (buy / hold / sell), earnings and
-company news. Prices and ratings come from [Finnhub](https://finnhub.io)'s free plan, which needs a
-free key. Market news also comes from Bing News, which needs no key, so the page shows news even
-before you add one.
-
-1. Sign up for free at <https://finnhub.io/register> (no card needed).
-2. On the dashboard, copy your **API key**.
-3. Open `.env` and add (or fill in) this line:
-
-   ```
-   FINNHUB_API_KEY="paste-your-key-here"
-   ```
-
-4. Run the update script (`update-hub`) or restart the hub.
-
-Good to know:
-
-- **US stocks only.** Finnhub's free plan has no Bursa Malaysia or other markets.
-- The free plan allows 60 requests a minute. The hub keeps answers for a while (prices 1 minute,
-  ratings 6 hours, company details 1 day), and the watchlist holds up to 20 stocks, so you
-  won't reach the limit in normal use.
-- The S&P 500, Nasdaq 100 and Dow Jones cards show the funds that follow them (SPY, QQQ, DIA),
-  because the indexes themselves aren't on the free plan. There's no price chart for the same reason.
-- For information only, not advice to buy or sell.
 
 ## Backups
 

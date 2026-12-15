@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { attachFile, checkFile } from "@/lib/attachments";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isoToDate, todayISO } from "@/lib/dates";
@@ -162,8 +163,11 @@ export async function logVehicleService(_prev: ActionResult, fd: FormData): Prom
   if (nextDueKm === null && item.intervalKm) nextDueKm = odometer + item.intervalKm;
 
   const note = str(fd, "note").slice(0, 255) || null;
+  const receipt = fd.get("receipt");
+  const fileError = checkFile(receipt);
+  if (fileError) return { error: fileError };
 
-  await db.$transaction(async (tx) => {
+  const logId = await db.$transaction(async (tx) => {
     const t = record
       ? await tx.transaction.create({
           data: {
@@ -176,7 +180,7 @@ export async function logVehicleService(_prev: ActionResult, fd: FormData): Prom
           },
         })
       : null;
-    await tx.vehicleServiceLog.create({
+    const log = await tx.vehicleServiceLog.create({
       data: { itemId: item.id, doneDate, odometer, cost, note, transactionId: t?.id ?? null },
     });
     await tx.vehicleItem.update({
@@ -186,6 +190,12 @@ export async function logVehicleService(_prev: ActionResult, fd: FormData): Prom
     if (odometer > item.vehicle.odometer) {
       await tx.vehicle.update({ where: { id: item.vehicleId }, data: { odometer, odometerDate: doneDate } });
     }
+    return log.id;
   });
+  const attachError = await attachFile("vehicleServiceLog", logId, receipt);
+  if (attachError) {
+    done();
+    return { error: `Service logged, but the receipt wasn't saved: ${attachError}` };
+  }
   return done("Service logged.");
 }

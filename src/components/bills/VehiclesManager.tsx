@@ -1,5 +1,6 @@
 "use client";
 
+import { Attachments, FileDrop } from "../Attachments";
 import { Bike, Check, Gauge, Pencil, Plus } from "lucide-react";
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import {
@@ -372,13 +373,16 @@ function ItemForm({ vehicle, item, onDone }: { vehicle: VehicleRow; item?: Vehic
       {item && item.logs.length > 0 && (
         <div className="border-t border-line pt-4">
           <p className="mb-2 text-[13px] font-medium">Service history</p>
-          <ul className="space-y-1.5 text-[13px] text-muted">
+          <ul className="text-[13px] text-muted">
             {item.logs.map((l) => (
-              <li key={l.id} className="flex justify-between gap-3">
-                <span className="truncate">
-                  {formatDay(l.doneDate)} · <span className="tabular-nums">{formatKm(l.odometer)}</span>{l.note ? ` · ${l.note}` : ""}
-                </span>
-                {l.cost !== null && <span className="shrink-0 tabular-nums">{formatRM(l.cost)}</span>}
+              <li key={l.id} className="border-b border-line py-2 last:border-0">
+                <div className="flex justify-between gap-3">
+                  <span className="truncate">
+                    {formatDay(l.doneDate)} · <span className="tabular-nums">{formatKm(l.odometer)}</span>{l.note ? ` · ${l.note}` : ""}
+                  </span>
+                  {l.cost !== null && <span className="shrink-0 tabular-nums">{formatRM(l.cost)}</span>}
+                </div>
+                <Attachments target="vehicleServiceLog" id={l.id} files={l.files} className="mt-1.5" />
               </li>
             ))}
           </ul>
@@ -476,6 +480,8 @@ function ServiceForm({
         <label htmlFor="note" className="label">Note (optional)</label>
         <input id="note" name="note" autoComplete="off" maxLength={255} placeholder="e.g. Changed oil + filter" className="input" />
       </div>
+
+      <FileDrop />
 
       <FormError message={state?.error} />
       <button type="submit" disabled={saving} className="btn-primary w-full">{saving ? "Saving…" : "Log service"}</button>

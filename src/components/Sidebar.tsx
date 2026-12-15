@@ -2,14 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut } from "lucide-react";
-import { logoutAction } from "@/app/actions/auth";
 import { NAV_GROUPS, SETTINGS_ITEM, isActive, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { BrandMark } from "./Brand";
-import { ThemeToggle } from "./ThemeToggle";
+import { Brand } from "./Brand";
 
-// The left menu: a slim column of icons (hover one to see its name).
+// The left menu: page names in small groups (Money, Life, Me), Settings at the bottom.
 export function Sidebar() {
   const pathname = usePathname();
 
@@ -19,45 +16,33 @@ export function Sidebar() {
       <Link
         key={href}
         href={href}
-        aria-label={label}
         className={cn(
-          "group relative grid size-[42px] place-items-center rounded-xl transition-colors duration-150",
-          active ? "bg-subtle text-ink shadow-[inset_0_0_0_1px_var(--line)]" : "text-muted hover:bg-subtle/70 hover:text-ink",
+          "flex h-[34px] items-center gap-[11px] rounded-lg px-2.5 text-[13.5px] transition-colors duration-150",
+          active ? "bg-subtle text-ink" : "text-muted hover:bg-subtle/60 hover:text-ink",
         )}
       >
-        <Icon className="size-[19px]" strokeWidth={1.6} />
-        {/* Name tooltip */}
-        <span className="pointer-events-none absolute left-[calc(100%+10px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 py-1 text-[13px] text-ink opacity-0 shadow-lg transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
-          {label}
-        </span>
+        <Icon className="size-[17px] shrink-0" strokeWidth={1.6} />
+        {label}
       </Link>
     );
   };
 
   return (
-    <aside className="no-print sticky top-0 z-30 hidden h-dvh w-[72px] shrink-0 flex-col items-center border-r border-line py-[18px] lg:flex">
-      <Link href="/" aria-label="Dashboard" className="mb-[18px]">
-        <BrandMark />
+    <aside className="no-print sticky top-0 z-30 hidden h-dvh w-[232px] shrink-0 flex-col border-r border-line bg-side px-4 py-[26px] lg:flex">
+      <Link href="/" aria-label="zak.hub, go to Dashboard" className="mb-7 px-2.5">
+        <Brand />
       </Link>
 
-      <nav className="flex min-h-0 flex-1 flex-col items-center gap-1.5">
+      <nav className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {NAV_GROUPS.map((g, i) => (
-          <div key={g.label} className="flex flex-col items-center gap-1.5">
-            {i > 0 && <div className="my-1.5 h-px w-6 bg-line" />}
+          <div key={g.label} className="flex flex-col gap-0.5">
+            {i > 0 && <p className="mb-1.5 mt-[18px] px-2.5 text-[11px] uppercase tracking-[0.1em] text-faint">{g.label}</p>}
             {g.items.map(link)}
           </div>
         ))}
       </nav>
 
-      <div className="flex flex-col items-center gap-1.5">
-        <ThemeToggle className="size-[42px] rounded-xl px-0" />
-        {link(SETTINGS_ITEM)}
-        <form action={logoutAction}>
-          <button type="submit" title="Lock & sign out" aria-label="Lock & sign out" className="btn-ghost size-[42px] rounded-xl px-0">
-            <LogOut className="size-[18px]" strokeWidth={1.6} />
-          </button>
-        </form>
-      </div>
+      <div className="flex flex-col gap-0.5">{link(SETTINGS_ITEM)}</div>
     </aside>
   );
 }

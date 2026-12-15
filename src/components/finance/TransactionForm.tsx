@@ -8,6 +8,7 @@ import type { AccountOption, CategoryOption, TxKind, TxRow } from "@/lib/types";
 import { TX_TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ConfirmDelete, FormError } from "../Modal";
+import { Attachments, FileDrop } from "../Attachments";
 import { MoneyInput } from "../MoneyInput";
 
 export function TransactionForm({
@@ -137,6 +138,15 @@ export function TransactionForm({
           className="input"
         />
       </div>
+
+      {initial && (initial.files.length > 0 || initial.billFiles.length > 0) && (
+        <div>
+          <span className="label">Attached</span>
+          <Attachments target="transaction" id={initial.id} files={initial.files} canAdd={false} />
+          {initial.billFiles.length > 0 && <Attachments target="billPayment" id={0} files={initial.billFiles} canAdd={false} className="mt-1.5" />}
+        </div>
+      )}
+      <FileDrop label={type === "INCOME" ? "Attach a file (optional)" : "Receipt (optional)"} />
 
       <FormError message={state?.error} />
 

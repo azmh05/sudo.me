@@ -16,7 +16,7 @@ export async function searchHub(raw: string): Promise<SearchHit[]> {
   const has = { contains: q };
   const take = 5;
 
-  const [txs, bills, upkeep, goals, records, tasks, events, appts] = await Promise.all([
+  const [txs, bills, goals, records, tasks, events, appts] = await Promise.all([
     db.transaction.findMany({
       where: { OR: [{ note: has }, { category: { name: has } }] },
       orderBy: [{ date: "desc" }, { id: "desc" }],
@@ -24,7 +24,6 @@ export async function searchHub(raw: string): Promise<SearchHit[]> {
       select: { id: true, type: true, amount: true, date: true, note: true, category: { select: { name: true } } },
     }),
     db.bill.findMany({ where: { name: has }, take, select: { id: true, name: true, amount: true, active: true } }),
-    db.maintenanceItem.findMany({ where: { name: has }, take, select: { id: true, name: true, groupLabel: true } }),
     db.goal.findMany({ where: { name: has }, take, select: { id: true, name: true, archived: true } }),
     db.personalRecord.findMany({
       where: { OR: [{ title: has }, { issuer: has }] },
@@ -56,9 +55,8 @@ export async function searchHub(raw: string): Promise<SearchHit[]> {
       group: "Bills",
       title: b.name,
       sub: `${formatRM(b.amount)}${b.active ? "" : " · paused"}`,
-      href: "/bills",
+      href: "/finance/bills",
     })),
-    ...upkeep.map((m) => ({ key: `m${m.id}`, group: "Maintenance", title: m.name, sub: m.groupLabel ?? undefined, href: "/bills/maintenance" })),
     ...goals.map((g) => ({ key: `g${g.id}`, group: "Goals", title: g.name, sub: g.archived ? "Archived" : undefined, href: "/goals" })),
     ...records.map((r) => ({ key: `r${r.id}`, group: "Records", title: r.title, sub: r.issuer ?? undefined, href: "/records" })),
     ...tasks.map((t) => ({

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BellRing, CalendarCheck, FolderLock, HeartPulse, History, PieChart, Receipt, Target, Wrench } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { currentMonthKey, formatDay, monthLabel, todayISO } from "@/lib/dates";
 import {
@@ -20,11 +19,11 @@ import { addInterval } from "@/lib/schedule";
 import { ItemList } from "@/components/planner/PlannerUI";
 import { formatRM, percent } from "@/lib/utils";
 import { Greeting } from "@/components/Greeting";
-import { DueBadge, ToneBadge } from "@/components/DueBadge";
+import { DueBadge } from "@/components/DueBadge";
 import { AddRecordButton } from "@/components/finance/AddRecordButton";
 import { TxLine } from "@/components/finance/TransactionList";
 import { CashflowChart, CategoryBars } from "@/components/finance/Charts";
-import { EmptyState, Progress } from "@/components/ui";
+import { BigRM, Progress, StatStrip } from "@/components/ui";
 
 export const metadata = { title: "Dashboard" };
 
@@ -61,168 +60,144 @@ export default async function DashboardPage() {
   const savedPct = percent(Math.max(0, totals.net), totals.income);
   const short = monthLabel(month, "short");
 
+  const dueThisWeek = upcoming.filter((u) => u.dueDate <= addInterval(today, "DAY", 7)).length;
+  const kept = Math.max(0, totals.net);
+
+  const Head = ({ title, right }: { title: string; right?: React.ReactNode }) => (
+    <div className="mb-1.5 flex items-baseline justify-between gap-3">
+      <h2 className="title-section">{title}</h2>
+      {right && <span className="text-[12.5px] text-faint">{right}</span>}
+    </div>
+  );
+
   return (
     <>
-      <Greeting name={user.name.split(" ")[0]} />
+      <Greeting name={user.name.split(" ")[0]} dueThisWeek={dueThisWeek} />
 
-      {/* The three numbers that matter this month */}
-      <section className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @3xl:grid-cols-[1.2fr_1fr_1fr] @3xl:gap-5">
-        <div className="card-hero p-6 @lg:col-span-2 @3xl:col-span-1">
-          <p className="text-[13px] opacity-80">Total balance · {active.length} account{active.length === 1 ? "" : "s"}</p>
-          <p className="mt-3 text-[30px] font-semibold tracking-tight tabular-nums">{formatRM(balance)}</p>
-          <div className="mt-5 h-1.5 overflow-hidden rounded-full bg-sand">
-            <div className="h-full rounded-full bg-accent" style={{ width: `${savedPct}%` }} />
-          </div>
-          <p className="mt-2.5 text-[13px] opacity-80">
-            {totals.income ? `${savedPct}% of income kept this month` : "Record your income to see how much you keep"}
+      {/* The four numbers that matter this month */}
+      <StatStrip>
+        <div>
+          <p className="text-[12.5px] text-muted">Balance</p>
+          <p className="mt-2 text-[26px] font-medium tracking-[-0.03em]"><BigRM sen={balance} /></p>
+          <p className="mt-1.5 text-[12px] text-muted">{active.length} account{active.length === 1 ? "" : "s"}</p>
+        </div>
+        <div>
+          <p className="text-[12.5px] text-muted">Income · {short}</p>
+          <p className="mt-2 text-[26px] font-medium tracking-[-0.03em]"><BigRM sen={totals.income} /></p>
+          <p className="mt-1.5 text-[12px] text-muted">MARA, pocket money and more</p>
+        </div>
+        <div>
+          <p className="text-[12.5px] text-muted">Spent · {short}</p>
+          <p className="mt-2 text-[26px] font-medium tracking-[-0.03em]"><BigRM sen={totals.expense} /></p>
+          <p className="mt-1.5 text-[12px] text-muted">
+            {budgetTotal ? `${percent(totals.expense, budgetTotal)}% of ${formatRM(budgetTotal, { cents: false })} budget` : totals.income ? `${percent(totals.expense, totals.income)}% of income` : "No budget set yet"}
           </p>
         </div>
-        <div className="card p-6">
-          <p className="text-[13px] text-muted">Income · {short}</p>
-          <p className="mt-3 text-[30px] font-semibold tracking-tight tabular-nums">{formatRM(totals.income)}</p>
-          <p className="mt-5 text-[13px] text-positive">MARA, pocket money and more</p>
+        <div>
+          <p className="text-[12.5px] text-muted">Kept</p>
+          <p className="mt-2 text-[26px] font-medium tracking-[-0.03em] tabular-nums">{savedPct}%</p>
+          <p className="mt-1.5 text-[12px] text-muted">{totals.income ? `${formatRM(kept, { cents: false })} saved` : "Record your income to see it"}</p>
         </div>
-        <div className="card p-6">
-          <p className="text-[13px] text-muted">Spent · {short}</p>
-          <p className="mt-3 text-[30px] font-semibold tracking-tight tabular-nums">{formatRM(totals.expense)}</p>
-          {budgetTotal ? (
-            <>
-              <Progress value={percent(totals.expense, budgetTotal)} className="mt-5" />
-              <p className="mt-2.5 text-[13px] text-muted">
-                {percent(totals.expense, budgetTotal)}% of {formatRM(budgetTotal)} budget
-              </p>
-            </>
+      </StatStrip>
+
+      <section className="mt-[38px] grid grid-cols-1 gap-12 @3xl:grid-cols-2 @3xl:gap-14">
+        {/* Left: what's due, and today's list */}
+        <div>
+          <Head title="Coming up" right="Next 7 days" />
+          {upcoming.length ? (
+            <ul>
+              {upcoming.map((u, i) => (
+                <li key={u.key}>
+                  <Link href={u.href} className="row-line group">
+                    <span className={i === 0 ? "size-1.5 shrink-0 rounded-full bg-accent" : "size-1.5 shrink-0 rounded-full bg-faint"} />
+                    <span className="truncate text-[14px] group-hover:opacity-80">{u.name}</span>
+                    <span className="hidden shrink-0 text-[12.5px] text-faint sm:inline">{formatDay(u.dueDate)}</span>
+                    <span className="ml-auto shrink-0 text-right text-[14px] tabular-nums">
+                      {u.amount !== null ? (
+                        formatRM(u.amount)
+                      ) : u.badge ? (
+                        <span className="text-muted">{u.badge.label}</span>
+                      ) : (
+                        <DueBadge date={u.dueDate} variant={u.kind === "document" ? "expiry" : "due"} remindDays={u.remindDays} />
+                      )}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
           ) : (
-            <p className="mt-5 text-[13px] text-muted">No budget set yet</p>
+            <p className="row-line text-[13.5px] text-faint">Nothing due. Bills, appointments and expiring documents show here.</p>
           )}
-        </div>
-      </section>
 
-      {/* Shown here when the Today panel isn't on screen (smaller windows, or hidden) */}
-      <section className="today-fallback mt-12 grid grid-cols-1 gap-5 @3xl:grid-cols-2">
-        <div>
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="title-section">Coming up</h2>
-            <span className="text-[13px] text-muted">Next 7 days & reminders</span>
-          </div>
-          <div className="card overflow-hidden">
-            {upcoming.length ? (
-              <ul className="divide-y divide-line">
-                {upcoming.map((u) => {
-                  const Icon = u.kind === "bill" ? Receipt : u.kind === "document" ? FolderLock : u.kind === "health" ? HeartPulse : Wrench;
-                  return (
-                    <li key={u.key}>
-                      <Link href={u.href} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-subtle/60">
-                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-subtle">
-                          <Icon className="size-[18px] text-muted" strokeWidth={1.75} />
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[14px] font-medium">{u.name}</span>
-                          <span className="block text-[13px] text-muted">{formatDay(u.dueDate)}</span>
-                        </span>
-                        <span className="flex shrink-0 flex-col items-end gap-1">
-                          {u.amount !== null && <span className="text-[14px] font-medium tabular-nums">{formatRM(u.amount)}</span>}
-                          {u.badge ? <ToneBadge tone={u.badge.tone} label={u.badge.label} /> : <DueBadge date={u.dueDate} variant={u.kind === "document" ? "expiry" : "due"} remindDays={u.remindDays} />}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <EmptyState icon={BellRing} title="Nothing due" text="Bills, appointments and expiring documents will show here." />
-            )}
-          </div>
-        </div>
-        <div>
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="title-section">Today</h2>
-            <Link href="/planner" className="text-[13px] text-muted hover:text-ink">Planner →</Link>
-          </div>
-          <div className="card overflow-hidden">
+          <div className="mt-[34px]">
+            <Head title="Today" right={<Link href="/planner" className="hover:text-ink">Planner →</Link>} />
             {todayList.length ? (
-              <ItemList items={todayList.slice(0, 8)} />
+              <ItemList items={todayList.slice(0, 8)} flat />
             ) : (
-              <EmptyState icon={CalendarCheck} title="A clear day" text="Tasks, events and appointments for today will appear here." />
+              <p className="row-line text-[13.5px] text-faint">A clear day. Tasks and events for today show here.</p>
             )}
           </div>
         </div>
-      </section>
 
-      {/* Money at a glance */}
-      <section className="mt-12 grid grid-cols-1 gap-5 @3xl:grid-cols-[1.4fr_1fr]">
+        {/* Right: where the money went */}
         <div>
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="title-section">Cash flow</h2>
-            <Link href="/finance" className="text-[13px] text-muted hover:text-ink">Finance →</Link>
-          </div>
-          <div className="card p-6">
-            <CashflowChart data={cashflow} />
-          </div>
-        </div>
-        <div>
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="title-section">Where it went</h2>
-            <span className="text-[13px] text-muted">{monthLabel(month)}</span>
-          </div>
-          <div className="card p-6">
-            {spending.length ? (
-              <CategoryBars items={spending} limit={4} />
-            ) : (
-              <EmptyState icon={PieChart} title="No spending yet" text="This month's expenses will be broken down here." />
-            )}
+          <Head title="Where it went" right={monthLabel(month)} />
+          {spending.length ? (
+            <CategoryBars items={spending} limit={4} />
+          ) : (
+            <p className="row-line text-[13.5px] text-faint">No spending yet this month.</p>
+          )}
+
+          <div className="mt-[34px]">
+            <Head title="Cash flow" right={<Link href="/finance" className="hover:text-ink">Last 6 months →</Link>} />
+            <div className="pt-3">
+              <CashflowChart data={cashflow} />
+            </div>
           </div>
         </div>
       </section>
 
       {/* Recent records and goals */}
-      <section className="mt-12 grid grid-cols-1 gap-5 @3xl:grid-cols-[1.4fr_1fr]">
+      <section className="mt-14 grid grid-cols-1 gap-12 @3xl:grid-cols-2 @3xl:gap-14">
         <div>
-          <div className="mb-4 flex min-h-11 items-center justify-between">
+          <div className="mb-1.5 flex items-center justify-between">
             <h2 className="title-section">Recent activity</h2>
-            <AddRecordButton accounts={accountOptions} categories={categoryOptions} className="h-9 px-3 text-[14px]" />
+            <AddRecordButton accounts={accountOptions} categories={categoryOptions} className="h-8 px-2.5 text-[12.5px]" />
           </div>
-          <div className="card overflow-hidden">
-            {recent.length ? (
-              <>
-                <div className="divide-y divide-line">
-                  {recent.map((r) => <TxLine key={r.id} row={r} />)}
-                </div>
-                <Link href="/finance/transactions" className="block border-t border-line px-5 py-3 text-[13px] text-muted hover:text-ink">
-                  See all records →
-                </Link>
-              </>
-            ) : (
-              <EmptyState icon={History} title="No activity yet" text="Add your first income or expense and it will show up here." />
-            )}
-          </div>
+          {recent.length ? (
+            <>
+              <div className="divide-y divide-line border-b border-line">
+                {recent.map((r) => <TxLine key={r.id} row={r} flat />)}
+              </div>
+              <Link href="/finance/transactions" className="mt-3 inline-block text-[12.5px] text-muted hover:text-ink">
+                See all records →
+              </Link>
+            </>
+          ) : (
+            <p className="row-line text-[13.5px] text-faint">No activity yet. Add your first income or expense.</p>
+          )}
         </div>
 
         <div>
-          <div className="mb-4 flex min-h-11 items-center justify-between">
-            <h2 className="title-section">Goals</h2>
-            <Link href="/goals" className="text-[13px] text-muted hover:text-ink">All →</Link>
-          </div>
-          <div className="card p-6">
-            {activeGoals.length ? (
-              <ul className="space-y-5">
-                {activeGoals.slice(0, 4).map((g) => (
-                  <li key={g.id}>
-                    <div className="mb-2 flex justify-between gap-2 text-[14px]">
-                      <span className="truncate">{g.name}</span>
-                      <span className="shrink-0 tabular-nums text-muted">{percent(g.saved, g.targetAmount)}%</span>
-                    </div>
-                    <Progress value={percent(g.saved, g.targetAmount)} />
-                    <p className="mt-1.5 text-[12px] text-muted tabular-nums">
-                      {formatRM(g.saved)} of {formatRM(g.targetAmount)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState icon={Target} title="No goals yet" text="Set a savings target, like an emergency fund or a new laptop." />
-            )}
-          </div>
+          <Head title="Goals" right={<Link href="/goals" className="hover:text-ink">All →</Link>} />
+          {activeGoals.length ? (
+            <ul>
+              {activeGoals.slice(0, 4).map((g) => (
+                <li key={g.id} className="border-b border-line py-3.5">
+                  <div className="mb-2 flex justify-between gap-2 text-[14px]">
+                    <span className="truncate">{g.name}</span>
+                    <span className="shrink-0 tabular-nums text-muted">{percent(g.saved, g.targetAmount)}%</span>
+                  </div>
+                  <Progress value={percent(g.saved, g.targetAmount)} />
+                  <p className="mt-1.5 text-[12px] text-faint tabular-nums">
+                    {formatRM(g.saved)} of {formatRM(g.targetAmount)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="row-line text-[13.5px] text-faint">No goals yet. Set a savings target, like a new laptop.</p>
+          )}
         </div>
       </section>
     </>

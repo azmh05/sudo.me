@@ -1,35 +1,44 @@
 "use client";
 
-import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
-export function ThemeToggle({ className, withLabel = false }: { className?: string; withLabel?: boolean }) {
-  const [dark, setDark] = useState<boolean | null>(null);
+type Theme = "dark" | "light" | "auto";
+
+export function applyTheme(t: Theme) {
+  const dark = t === "auto" ? window.matchMedia("(prefers-color-scheme: dark)").matches : t === "dark";
+  document.documentElement.classList.toggle("dark", dark);
+}
+
+// Dark, Light or Auto (follows the laptop's setting). Lives in Settings.
+export function ThemePicker() {
+  const [theme, setTheme] = useState<Theme | null>(null);
 
   useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
+    const saved = localStorage.getItem("theme");
+    setTheme(saved === "light" || saved === "auto" ? saved : "dark");
   }, []);
 
-  function toggle() {
-    const next = !document.documentElement.classList.contains("dark");
-    document.documentElement.classList.toggle("dark", next);
+  function pick(t: Theme) {
     try {
-      localStorage.setItem("theme", next ? "dark" : "light");
+      localStorage.setItem("theme", t);
     } catch {}
-    setDark(next);
+    applyTheme(t);
+    setTheme(t);
   }
 
-  const Icon = dark ? Sun : Moon;
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-      className={cn("btn-ghost h-9 px-2.5 text-[14px]", className)}
-    >
-      <Icon className="size-[18px]" strokeWidth={1.75} />
-      {withLabel && <span>{dark ? "Light mode" : "Dark mode"}</span>}
-    </button>
+    <div className="inline-flex rounded-[9px] border border-line p-[3px] text-[12.5px]">
+      {(["dark", "light", "auto"] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          onClick={() => pick(t)}
+          className={cn("rounded-md px-3 py-[5px] capitalize transition-colors", theme === t ? "bg-subtle text-ink" : "text-muted hover:text-ink")}
+        >
+          {t}
+        </button>
+      ))}
+    </div>
   );
 }

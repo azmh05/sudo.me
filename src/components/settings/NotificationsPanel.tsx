@@ -78,7 +78,12 @@ export function NotificationsPanel({ publicKey, prefs, devices }: { publicKey: s
           setStatus("on");
         }
       } catch (e) {
-        setResult({ error: `Couldn't turn on notifications: ${(e as Error).message}` });
+        const brave = "brave" in navigator;
+        setResult({
+          error: brave
+            ? "Brave blocks push notifications by default. Open brave://settings/privacy, turn on \"Use Google services for push messaging\", restart Brave and try again. Reminders still show under the bell in the top bar."
+            : `Couldn't turn on notifications: ${(e as Error).message}. Reminders still show under the bell in the top bar.`,
+        });
       }
     });
 
@@ -189,7 +194,6 @@ function PrefsForm({ prefs }: { prefs: Prefs }) {
   const [state, action, saving] = useActionState(saveNotificationPrefs, undefined);
   const rows: [keyof Prefs, string, string][] = [
     ["bills", "Bills", "When a bill enters its reminder window, on the due day, and if overdue"],
-    ["upkeep", "Home & Devices", "Upkeep due soon, today, or overdue"],
     ["documents", "Records", "Documents nearing expiry, expiring today, or expired"],
     ["health", "Health", "Time to book a check-up, the day before and 1 hour before appointments"],
     ["planner", "Planner reminders", "Tasks and events where you set “Remind me”"],

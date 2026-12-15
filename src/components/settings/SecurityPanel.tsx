@@ -138,7 +138,7 @@ function IdleLockSetting({ minutes }: { minutes: number }) {
       <h2 className="flex items-center gap-2 text-[16px] font-semibold leading-tight tracking-[-0.01em]">
         <Timer className="size-4 text-muted" strokeWidth={1.75} /> Auto-lock
       </h2>
-      <p className="mt-1 text-[13px] text-muted">Sign out automatically when the Hub is left open without activity.</p>
+      <p className="mt-1 text-[13px] text-muted">Lock the Hub when it is left open without activity. Music keeps playing; your password unlocks it.</p>
       <select
         defaultValue={String(minutes)}
         disabled={pending}

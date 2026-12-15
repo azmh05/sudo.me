@@ -7,9 +7,8 @@ import { LogOut, MoreHorizontal, X } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { MOBILE_PRIMARY, NAV, isActive } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { ThemeToggle } from "./ThemeToggle";
 
-const SHORT: Record<string, string> = { "Bills & Maintenance": "Bills" };
+const SHORT: Record<string, string> = {};
 
 export function MobileNav() {
   const pathname = usePathname();
@@ -42,8 +41,7 @@ export function MobileNav() {
                 {label}
               </Link>
             ))}
-            <div className="mt-1 flex items-center justify-between border-t border-line pt-1">
-              <ThemeToggle withLabel className="h-12" />
+            <div className="mt-1 flex items-center justify-end border-t border-line pt-1">
               <form action={logoutAction}>
                 <button type="submit" className="btn-ghost h-12 text-[14px]">
                   <LogOut className="size-[18px]" strokeWidth={1.75} />
