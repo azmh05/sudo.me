@@ -19,6 +19,7 @@ import { addInterval } from "@/lib/schedule";
 import { ItemList } from "@/components/planner/PlannerUI";
 import { formatRM, percent } from "@/lib/utils";
 import { Greeting } from "@/components/Greeting";
+import { getGreetingName } from "@/lib/profile";
 import { DueBadge } from "@/components/DueBadge";
 import { AddRecordButton } from "@/components/finance/AddRecordButton";
 import { TxLine } from "@/components/finance/TransactionList";
@@ -72,7 +73,7 @@ export default async function DashboardPage() {
 
   return (
     <>
-      <Greeting name={user.name.split(" ")[0]} dueThisWeek={dueThisWeek} />
+      <Greeting name={await getGreetingName(user.name)} dueThisWeek={dueThisWeek} />
 
       {/* The four numbers that matter this month */}
       <StatStrip>

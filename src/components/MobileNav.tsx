@@ -25,7 +25,7 @@ export function MobileNav() {
       {open && (
         <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px] lg:hidden" onClick={() => setOpen(false)}>
           <div
-            className="card absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] p-2"
+            className="pop absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] p-2"
             onClick={(e) => e.stopPropagation()}
           >
             {more.map(({ href, label, icon: Icon }) => (

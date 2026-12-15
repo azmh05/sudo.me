@@ -49,3 +49,9 @@ export async function getCurrentPhotoId() {
   const info = await db.profileInfo.findUnique({ where: { id: 1 }, select: { photoId: true } });
   return info?.photoId ?? null;
 }
+
+// The name used to greet you: "Preferred name" from Profile, or your sign-in name.
+export async function getGreetingName(fallback: string) {
+  const info = await db.profileInfo.findUnique({ where: { id: 1 }, select: { preferredName: true } });
+  return info?.preferredName?.trim() || fallback.split(" ")[0];
+}
