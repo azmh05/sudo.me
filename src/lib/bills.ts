@@ -1,17 +1,19 @@
+import { toAttachmentRow } from "./attachments";
 import { db } from "./db";
 import { dateToISO, formatTime, isoToDate, todayISO } from "./dates";
 import { relativeDay } from "./health-math";
 import { addInterval } from "./schedule";
-import type { BillRow, MaintenanceRow, UpcomingItem } from "./types";
+import type { BillRow, UpcomingItem } from "./types";
 
 export async function getBills(): Promise<BillRow[]> {
   const bills = await db.bill.findMany({
-    include: { payments: { orderBy: [{ paidDate: "desc" }, { id: "desc" }], take: 12 } },
+    include: { payments: { orderBy: [{ paidDate: "desc" }, { id: "desc" }], take: 12, include: { attachments: { orderBy: { id: "asc" } } } } },
     orderBy: [{ active: "desc" }, { nextDueDate: "asc" }, { name: "asc" }],
   });
   const categoryIds = bills.map((b) => b.categoryId).filter((x): x is number => x !== null);
   const categories = await db.category.findMany({ where: { id: { in: categoryIds } }, select: { id: true, name: true } });
   const names = new Map(categories.map((c) => [c.id, c.name]));
+  const accounts = new Map((await db.account.findMany({ select: { id: true, name: true } })).map((a) => [a.id, a.name]));
 
   return bills.map((b) => ({
     id: b.id,
@@ -23,6 +25,7 @@ export async function getBills(): Promise<BillRow[]> {
     accountId: b.accountId,
     categoryId: b.categoryId,
     categoryName: b.categoryId ? names.get(b.categoryId) ?? null : null,
+    accountName: b.accountId ? accounts.get(b.accountId) ?? null : null,
     note: b.note,
     active: b.active,
     payments: b.payments.map((p) => ({
@@ -31,44 +34,19 @@ export async function getBills(): Promise<BillRow[]> {
       paidDate: dateToISO(p.paidDate),
       amount: p.amount,
       recorded: p.transactionId !== null,
+      files: p.attachments.map(toAttachmentRow),
     })),
   }));
 }
 
-export async function getMaintenance(): Promise<MaintenanceRow[]> {
-  const items = await db.maintenanceItem.findMany({
-    include: { logs: { orderBy: [{ doneDate: "desc" }, { id: "desc" }], take: 12 } },
-    orderBy: [{ active: "desc" }, { nextDueDate: "asc" }, { name: "asc" }],
-  });
-  // Items with a due date first, soonest first; items without one at the end.
-  items.sort((a, b) =>
-    a.active !== b.active ? (a.active ? -1 : 1) :
-    !a.nextDueDate ? 1 : !b.nextDueDate ? -1 : a.nextDueDate.getTime() - b.nextDueDate.getTime(),
-  );
-  return items.map((i) => ({
-    id: i.id,
-    name: i.name,
-    groupLabel: i.groupLabel,
-    intervalValue: i.intervalValue,
-    intervalUnit: i.intervalUnit,
-    lastDoneDate: i.lastDoneDate ? dateToISO(i.lastDoneDate) : null,
-    nextDueDate: i.nextDueDate ? dateToISO(i.nextDueDate) : null,
-    remindDays: i.remindDays,
-    note: i.note,
-    active: i.active,
-    logs: i.logs.map((l) => ({ id: l.id, doneDate: dateToISO(l.doneDate), cost: l.cost, note: l.note })),
-  }));
-}
-
-// Bills and home/device upkeep inside their reminder window (or overdue), plus documents
+// Bills inside their reminder window (or overdue), plus documents
 // that are inside their own reminder window (e.g. 30 days before expiry) or expired.
 export async function getUpcoming(days = 7): Promise<UpcomingItem[]> {
   const until = isoToDate(addInterval(todayISO(), "DAY", days))!;
   const docUntil = isoToDate(addInterval(todayISO(), "DAY", 365))!;
   const farthest = isoToDate(addInterval(todayISO(), "DAY", 31))!; // longest bill/upkeep reminder option
-  const [bills, items, records, appts, checkups] = await Promise.all([
+  const [bills, records, appts, checkups] = await Promise.all([
     db.bill.findMany({ where: { active: true, nextDueDate: { lte: farthest } } }),
-    db.maintenanceItem.findMany({ where: { active: true, nextDueDate: { lte: farthest } } }),
     db.personalRecord.findMany({
       where: { expiryDate: { not: null, lte: docUntil } },
       select: { id: true, title: true, expiryDate: true, remindDays: true },
@@ -88,15 +66,7 @@ export async function getUpcoming(days = 7): Promise<UpcomingItem[]> {
       name: b.name,
       amount: b.amount,
       dueDate: dateToISO(b.nextDueDate),
-      href: "/bills",
-    })),
-    ...items.filter((i) => dateToISO(i.nextDueDate!) <= addInterval(today, "DAY", i.remindDays)).map((i) => ({
-      key: `m${i.id}`,
-      kind: "maintenance" as const,
-      name: i.name,
-      amount: null,
-      dueDate: dateToISO(i.nextDueDate!),
-      href: "/bills/maintenance",
+      href: "/finance/bills",
     })),
     ...records
       .map((r) => ({ r, iso: dateToISO(r.expiryDate!) }))

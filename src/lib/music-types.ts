@@ -50,3 +50,6 @@ export function tidySong(title: string, channel: string): { song: string; artist
   t = t.replace(/^["“'](.+)["”']$/, "$1");
   return { song: t || title, artist };
 }
+
+/** An album, EP or single from YouTube Music (a YouTube playlist made by the artist's "Topic" channel). */
+export type Album = { listId: string; title: string; artist: string; year: string | null; thumb: string | null };

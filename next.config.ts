@@ -13,16 +13,17 @@ const nextConfig: NextConfig = {
       allowedOrigins: [process.env.TAILSCALE_ADDRESS || "*.ts.net"],
     },
   },
+  // Old addresses from before the redesign, so bookmarks still work.
+  async redirects() {
+    return [
+      { source: "/bills", destination: "/finance/bills", permanent: false },
+      { source: "/bills/:path*", destination: "/maintenance", permanent: false },
+      { source: "/stocks/:path*", destination: "/", permanent: false },
+      { source: "/games/:path*", destination: "/", permanent: false },
+    ];
+  },
   async headers() {
     return [
-      // The PSP emulator needs SharedArrayBuffer, which needs cross-origin isolation: on the play page only.
-      {
-        source: "/games/play/:path*",
-        headers: [
-          { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-          { key: "Cross-Origin-Embedder-Policy", value: "require-corp" },
-        ],
-      },
       {
         source: "/(.*)",
         headers: [

@@ -10,7 +10,8 @@ import type { AccountOption, ActionResult, BillRow, CategoryOption } from "@/lib
 import { cn, formatRM } from "@/lib/utils";
 import { DueBadge } from "../DueBadge";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
-import { EmptyState } from "../ui";
+import { EmptyState, StatCard, StatStrip } from "../ui";
+import { Attachments, FileDrop } from "../Attachments";
 import { MoneyInput } from "../MoneyInput";
 import { RemindSelect } from "../RemindSelect";
 import { useOpenNewFromUrl } from "@/lib/use-open-new";
@@ -36,35 +37,34 @@ export function BillsManager({
   const paused = bills.filter((b) => !b.active);
   const monthly = active.reduce((s, b) => s + Math.round(b.amount * PER_MONTH[b.frequency]), 0);
   const dueSoon = active.filter((b) => b.nextDueDate <= addDays(7));
+  const receipts = active.filter((b) => (b.payments[0]?.files.length ?? 0) > 0).length;
 
   return (
     <>
-      <div className="mb-4 grid grid-cols-2 gap-4">
-        <div className="card p-5">
-          <p className="text-[13px] text-muted">Bills per month</p>
-          <p className="mt-2 text-[22px] font-semibold tracking-tight tabular-nums sm:text-[24px]">{formatRM(monthly)}</p>
-          <p className="mt-1 text-[12px] text-muted">{active.length} active bill{active.length === 1 ? "" : "s"}</p>
-        </div>
-        <div className="card p-5">
-          <p className="text-[13px] text-muted">Due in the next 7 days</p>
-          <p className="mt-2 text-[22px] font-semibold tracking-tight tabular-nums sm:text-[24px]">
-            {formatRM(dueSoon.reduce((s, b) => s + b.amount, 0))}
-          </p>
-          <p className="mt-1 text-[12px] text-muted">{dueSoon.length} bill{dueSoon.length === 1 ? "" : "s"}</p>
-        </div>
-      </div>
+      <StatStrip className="@3xl:grid-cols-3">
+        <StatCard label="Bills per month" value={formatRM(monthly)} hint={`${active.length} bill${active.length === 1 ? "" : "s"}`} />
+        <StatCard label="Due this week" value={String(dueSoon.length)} hint={formatRM(dueSoon.reduce((s, b) => s + b.amount, 0))} />
+        <StatCard label="Receipts kept" value={String(receipts)} hint="On your latest payments" />
+      </StatStrip>
 
-      <div className="card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3">
-          <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">Your bills</h2>
-          <button type="button" onClick={() => setOpen({ mode: "new" })} className="btn-primary h-9 px-3 text-[14px]">
-            <Plus className="size-4" /> Add bill
+      <div className="mt-[30px]">
+        <div className="mb-1.5 flex items-center justify-between">
+          <h2 className="title-section">Your bills</h2>
+          <button type="button" onClick={() => setOpen({ mode: "new" })} className="btn-outline h-8 px-2.5 text-[12.5px]">
+            <Plus className="size-3.5" /> Add bill
           </button>
         </div>
         {active.length === 0 ? (
           <EmptyState icon={Receipt} title="No bills yet" text="Add rent, phone, internet or anything you pay regularly." />
         ) : (
-          <ul className="divide-y divide-line">
+          <ul>
+            <li className="hidden h-9 items-center gap-3 border-b border-line text-[12px] text-faint @3xl:flex">
+              <span className="flex-1">Bill</span>
+              <span className="w-[130px]">Next due</span>
+              <span className="w-[170px]">Last receipt</span>
+              <span className="w-[100px] text-right">Amount</span>
+              <span className="w-[112px]" />
+            </li>
             {active.map((b) => (
               <BillLine key={b.id} bill={b} onEdit={() => setOpen({ mode: "edit", bill: b })} onPay={() => setOpen({ mode: "pay", bill: b })} />
             ))}
@@ -75,7 +75,7 @@ export function BillsManager({
       {paused.length > 0 && (
         <details className="mt-6">
           <summary className="cursor-pointer text-[13px] text-muted hover:text-ink">Paused bills ({paused.length})</summary>
-          <ul className="card mt-3 divide-y divide-line opacity-70">
+          <ul className="mt-3 opacity-70">
             {paused.map((b) => (
               <BillLine key={b.id} bill={b} onEdit={() => setOpen({ mode: "edit", bill: b })} />
             ))}
@@ -106,23 +106,30 @@ function addDays(n: number) {
 
 function BillLine({ bill: b, onEdit, onPay }: { bill: BillRow; onEdit: () => void; onPay?: () => void }) {
   const last = b.payments[0];
+  // "Paid" until the next due date comes near again; then "Mark paid" is back.
+  const paidThisRound = !!last && last.paidDate >= addDays(-31) && b.nextDueDate > addDays(7);
   return (
-    <li className="flex items-center gap-3 px-5 py-3.5">
+    <li className="row-line flex-wrap py-2 @3xl:flex-nowrap">
       <button type="button" onClick={onEdit} className="min-w-0 flex-1 text-left">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-[15px] font-medium">{b.name}</span>
-          {b.active && <DueBadge date={b.nextDueDate} />}
-        </div>
-        <p className="mt-0.5 truncate text-[13px] text-muted">
+        <span className="block truncate text-[14px]">{b.name}</span>
+        <span className="block truncate text-[12px] text-faint @3xl:hidden">
           {formatRM(b.amount)} · {FREQ_LABEL[b.frequency]} · next {formatDay(b.nextDueDate)}
-          {last ? ` · last paid ${formatDay(last.paidDate)}` : ""}
-        </p>
+        </span>
+        <span className="hidden text-[12px] text-faint @3xl:block">{FREQ_LABEL[b.frequency]}{b.accountName ? ` · ${b.accountName}` : ""}</span>
       </button>
-      {onPay && (
-        <button type="button" onClick={onPay} className="btn h-9 shrink-0 border border-line px-3 text-[13px] hover:bg-subtle">
-          <Check className="size-4" strokeWidth={2} /> Mark paid
-        </button>
-      )}
+      <span className="hidden w-[130px] @3xl:block">{b.active ? <DueBadge date={b.nextDueDate} /> : <span className="text-faint">Paused</span>}</span>
+      <span className="hidden w-[170px] min-w-0 @3xl:block">
+        {last?.files.length ? <Attachments target="billPayment" id={last.id} files={last.files.slice(0, 1)} canAdd={false} /> : <span className="text-[13px] text-faint">—</span>}
+      </span>
+      <span className="hidden w-[100px] text-right text-[14px] tabular-nums @3xl:block">{formatRM(b.amount)}</span>
+      <span className="flex w-[112px] justify-end">
+        {onPay && !paidThisRound && (
+          <button type="button" onClick={onPay} className="btn-outline h-[30px] px-2.5 text-[12.5px]">
+            <Check className="size-3.5" strokeWidth={2} /> Mark paid
+          </button>
+        )}
+        {onPay && paidThisRound && <span className="rounded-full border border-positive/40 px-2 py-0.5 text-[11.5px] text-positive">Paid</span>}
+      </span>
     </li>
   );
 }
@@ -233,11 +240,14 @@ function BillForm({
               Undo last payment
             </button>
           </div>
-          <ul className="space-y-1.5 text-[13px]">
+          <ul className="text-[13px]">
             {bill.payments.map((p) => (
-              <li key={p.id} className="flex justify-between text-muted">
-                <span>Paid {formatDay(p.paidDate)}{p.recorded ? "" : " · not recorded as expense"}</span>
-                <span className="tabular-nums">{formatRM(p.amount)}</span>
+              <li key={p.id} className="border-b border-line py-2 last:border-0">
+                <div className="flex justify-between text-muted">
+                  <span>Paid {formatDay(p.paidDate)}{p.recorded ? "" : " · not recorded as expense"}</span>
+                  <span className="tabular-nums">{formatRM(p.amount)}</span>
+                </div>
+                <Attachments target="billPayment" id={p.id} files={p.files} className="mt-1.5" />
               </li>
             ))}
           </ul>
@@ -291,9 +301,11 @@ function PayForm({ bill, accounts, onDone }: { bill: BillRow; accounts: AccountO
         </div>
       )}
 
+      <FileDrop />
+
       <FormError message={state?.error} />
       <button type="submit" disabled={saving} className={cn("btn-primary w-full")}>
-        {saving ? "Saving…" : "Mark as paid"}
+        {saving ? "Saving…" : "Save payment"}
       </button>
     </form>
   );

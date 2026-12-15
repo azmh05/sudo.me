@@ -5,7 +5,7 @@ import { APP_FULL_NAME, APP_NAME } from "@/lib/config";
 
 // Fonts are bundled with the Hub (no requests to Google), see src/app/fonts.
 const body = localFont({
-  src: [{ path: "./fonts/DMSans-Variable.ttf", weight: "100 1000", style: "normal" }],
+  src: [{ path: "./fonts/Geist-Variable.woff2", weight: "100 900", style: "normal" }],
   variable: "--font-body",
   display: "swap",
 });
@@ -25,13 +25,13 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f6f4" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e0e10" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0f11" },
   ],
 };
 
-// Applies the saved theme before the page paints, so there's no flash. Dark is the default.
-const themeScript = `(function(){try{var t=localStorage.getItem('theme');var d=t?t!=='light':true;document.documentElement.classList.toggle('dark',d)}catch(e){}})()`;
+// Applies the saved theme (dark, light or auto) before the page paints, so there's no flash. Dark is the default.
+const themeScript = `(function(){try{var t=localStorage.getItem('theme');var d=t==='light'?false:t==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:true;document.documentElement.classList.toggle('dark',d)}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

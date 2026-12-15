@@ -80,7 +80,7 @@ export async function getPlannerItems(startISO: string, endISO: string): Promise
       time: null,
       title: `${b.name} due`,
       sub: formatRM(b.amount),
-      href: "/bills",
+      href: "/finance/bills",
     })),
   ]);
 }

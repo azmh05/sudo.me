@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { toAttachmentRow } from "./attachments";
 import { db } from "./db";
 import { dateToISO, monthLabel, monthRange, shiftMonth } from "./dates";
 import type {
@@ -195,6 +196,8 @@ const txInclude = {
   account: { select: { name: true } },
   toAccount: { select: { name: true } },
   category: { select: { name: true } },
+  attachments: { select: { id: true, originalName: true, mimeType: true, size: true }, orderBy: { id: "asc" } },
+  billPayment: { select: { attachments: { select: { id: true, originalName: true, mimeType: true, size: true } } } },
 } satisfies Prisma.TransactionInclude;
 
 type TxWithNames = Prisma.TransactionGetPayload<{ include: typeof txInclude }>;
@@ -212,6 +215,8 @@ function toRow(t: TxWithNames): TxRow {
     categoryId: t.categoryId,
     categoryName: t.category?.name ?? null,
     note: t.note,
+    files: t.attachments.map(toAttachmentRow),
+    billFiles: t.billPayment?.attachments.map(toAttachmentRow) ?? [],
   };
 }
 

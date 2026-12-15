@@ -1,19 +1,29 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { logoutAction } from "@/app/actions/auth";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { Lock, Music2, Pause, Play } from "lucide-react";
+import { useMusic } from "@/components/music/MusicProvider";
+import { FormError } from "@/components/Modal";
+import { lockState } from "@/lib/lock-state";
 
-// Signs out after `minutes` without any mouse, keyboard, touch or scroll activity.
-// Also locks if the tab/app was in the background for longer than that.
+// Locks the Hub after `minutes` without any mouse, keyboard, touch or scroll activity
+// (or after the tab was in the background that long). You are signed out, but the page
+// stays where it is behind a lock screen, so a song that is playing keeps playing.
 export function IdleLock({ minutes }: { minutes: number }) {
   const last = useRef(Date.now());
+  const [locked, setLocked] = useState(false);
 
   useEffect(() => {
-    if (!minutes) return;
+    if (!minutes || locked) return;
     const limit = minutes * 60_000;
+    last.current = Date.now();
     const bump = () => (last.current = Date.now());
     const check = () => {
-      if (Date.now() - last.current >= limit) void logoutAction();
+      if (Date.now() - last.current < limit) return;
+      lockState.locked = true;
+      setLocked(true);
+      void fetch("/login/lock", { method: "POST" }).catch(() => {});
     };
     const events = ["mousemove", "keydown", "pointerdown", "scroll", "touchstart"] as const;
     events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
@@ -25,7 +35,79 @@ export function IdleLock({ minutes }: { minutes: number }) {
       document.removeEventListener("visibilitychange", onVisible);
       clearInterval(timer);
     };
-  }, [minutes]);
+  }, [minutes, locked]);
 
-  return null;
+  // Keep the page behind the lock screen out of reach of the keyboard.
+  useEffect(() => {
+    const shell = document.getElementById("app-shell");
+    if (shell) shell.inert = locked;
+  }, [locked]);
+
+  if (!locked) return null;
+  return (
+    <LockScreen
+      onUnlocked={() => {
+        lockState.locked = false;
+        setLocked(false);
+      }}
+    />
+  );
+}
+
+function LockScreen({ onUnlocked }: { onUnlocked(): void }) {
+  const music = useMusic();
+  const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const password = String(new FormData(e.currentTarget).get("password") ?? "");
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/login/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) return setError(data.error ?? "Could not unlock. Try again.");
+      onUnlocked();
+      router.refresh(); // reload the page's data with the new sign-in
+    } catch {
+      setError("Could not reach the Hub. Check the connection and try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Locked" className="fixed inset-0 z-[200] grid place-items-center bg-bg px-6">
+      <div className="anim-up w-full max-w-[340px] text-center">
+        <div className="mx-auto grid size-12 place-items-center rounded-full border border-line">
+          <Lock className="size-5 text-muted" strokeWidth={1.75} />
+        </div>
+        <h1 className="mt-5 text-[22px] font-medium tracking-[-0.02em]">Locked</h1>
+        <p className="mt-1 text-[13.5px] text-muted">zak.hub was left idle. Enter your password to continue.</p>
+        <form onSubmit={submit} className="mt-6 space-y-3 text-left">
+          <input name="password" type="password" autoFocus autoComplete="current-password" required aria-label="Password" placeholder="Password" className="input w-full" />
+          {error && <FormError message={error} />}
+          <button type="submit" disabled={busy} className="btn-primary w-full">{busy ? "Unlocking…" : "Unlock"}</button>
+        </form>
+        {music.current && (
+          <div className="mt-8 flex items-center gap-3 border-t border-line pt-5 text-left">
+            <Music2 className="size-4 shrink-0 text-faint" strokeWidth={1.75} />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13px]">{music.current.title}</p>
+              <p className="truncate text-[12px] text-muted">{music.playing ? "Still playing" : "Paused"}</p>
+            </div>
+            <button type="button" onClick={music.toggle} aria-label={music.playing ? "Pause" : "Play"} className="grid size-9 place-items-center rounded-full border border-line hover:bg-subtle">
+              {music.playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }

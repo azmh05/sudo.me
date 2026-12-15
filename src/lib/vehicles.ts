@@ -1,3 +1,4 @@
+import { toAttachmentRow } from "./attachments";
 import { db } from "./db";
 import { dateToISO } from "./dates";
 import type { VehicleRow } from "./types";
@@ -6,7 +7,7 @@ export async function getVehicles(): Promise<VehicleRow[]> {
   const vehicles = await db.vehicle.findMany({
     include: {
       items: {
-        include: { logs: { orderBy: [{ doneDate: "desc" }, { id: "desc" }], take: 12 } },
+        include: { logs: { orderBy: [{ doneDate: "desc" }, { id: "desc" }], take: 12, include: { attachments: { orderBy: { id: "asc" } } } } },
         orderBy: [{ active: "desc" }, { nextDueKm: "asc" }, { name: "asc" }],
       },
     },
@@ -36,6 +37,7 @@ export async function getVehicles(): Promise<VehicleRow[]> {
         odometer: l.odometer,
         cost: l.cost,
         note: l.note,
+        files: l.attachments.map(toAttachmentRow),
       })),
     })),
   }));

@@ -26,6 +26,7 @@ async function tick() {
       g.__hubLastBackupCheck = Date.now();
       await maybeAutoBackup();
       await rawDb.notificationSent.deleteMany({ where: { sentAt: { lt: new Date(Date.now() - 90 * 86_400_000) } } });
+      await rawDb.appNotification.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 60 * 86_400_000) } } });
     }
     await runChecks(new Date());
   } catch (e) {
@@ -35,8 +36,9 @@ async function tick() {
   }
 }
 
+// Every reminder goes to the bell in the top bar (always) and to devices with push turned on.
+// Before, nothing happened at all when no device had push on, or when push delivery failed.
 export async function runChecks(now: Date) {
-  if ((await rawDb.pushSubscription.count()) === 0) return;
   const prefs = await getNotificationPrefs();
   const data = await loadData(now);
   const notes = collectNotes(now, data, prefs);
@@ -51,6 +53,7 @@ export async function runChecks(now: Date) {
     // send (otherwise it would go out again every minute).
     const marked = await rawDb.notificationSent.create({ data: { key: n.key } }).then(() => true, () => false);
     if (!marked) continue;
+    await rawDb.appNotification.create({ data: { key: n.key, title: n.title, body: n.body, url: n.url } }).catch(() => {});
     await sendToAll({ title: n.title, body: n.body, url: n.url, tag: n.key });
   }
 }
@@ -59,9 +62,8 @@ async function loadData(now: Date): Promise<NotifyData> {
   const today = localISO(now);
   const d = (offset: number) => isoToDate(addInterval(today, "DAY", offset))!;
 
-  const [bills, upkeep, documents, checkups, appointments, tasks, events, overdueTasks] = await Promise.all([
+  const [bills, documents, checkups, appointments, tasks, events, overdueTasks] = await Promise.all([
     rawDb.bill.findMany({ where: { active: true, nextDueDate: { lte: d(31) } } }),
-    rawDb.maintenanceItem.findMany({ where: { active: true, nextDueDate: { not: null, lte: d(31) } } }),
     rawDb.personalRecord.findMany({ where: { expiryDate: { not: null, lte: d(91), gte: d(-30) } } }),
     rawDb.healthCheckup.findMany({
       where: { active: true, nextDueDate: { not: null, lte: d(181) } },
@@ -75,7 +77,6 @@ async function loadData(now: Date): Promise<NotifyData> {
 
   return {
     bills: bills.map((b) => ({ id: b.id, name: b.name, amount: b.amount, nextDueDate: dateToISO(b.nextDueDate), remindDays: b.remindDays })),
-    upkeep: upkeep.map((u) => ({ id: u.id, name: u.name, nextDueDate: dateToISO(u.nextDueDate!), remindDays: u.remindDays })),
     documents: documents.map((r) => ({ id: r.id, title: r.title, expiryDate: dateToISO(r.expiryDate!), remindDays: r.remindDays })),
     checkups: checkups.map((c) => ({ id: c.id, name: c.name, nextDueDate: dateToISO(c.nextDueDate!), bookLeadDays: c.bookLeadDays, booked: c.appointments.length > 0 })),
     appointments: appointments.map((a) => ({ id: a.id, title: a.title, date: dateToISO(a.date), time: a.time, place: a.place })),

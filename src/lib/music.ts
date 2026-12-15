@@ -1,6 +1,6 @@
 // Music: reading your saved songs and playlists, and searching YouTube.
 import { db } from "./db";
-import type { PlaylistView, Track } from "./music-types";
+import type { Album, PlaylistView, Track } from "./music-types";
 
 const toTrack = (t: { videoId: string; title: string; channel: string; durationSec: number | null }): Track => ({
   videoId: t.videoId,
@@ -107,6 +107,111 @@ export async function searchYouTube(query: string): Promise<Track[]> {
   if (cache.size > 200) cache.clear();
   cache.set(q.toLowerCase(), { day, tracks: found });
   return found;
+}
+
+// ---- Albums ----
+// YouTube Music's albums are playlists made by the artist's "Topic" channel (their ids start
+// with OLAK5uy_). A playlist search costs 100 units, like a song search, and is kept for the day too.
+const albumCache = new Map<string, { day: string; albums: Album[] }>();
+
+async function ytGet<T>(path: string, params: Record<string, string>): Promise<T> {
+  const key = process.env.YOUTUBE_API_KEY?.trim();
+  if (!key) throw new SearchError("Search needs a YouTube API key. See README.md, section \"Music: YouTube API key\".");
+  const url = new URL(`https://www.googleapis.com/youtube/v3/${path}`);
+  url.search = new URLSearchParams({ ...params, key }).toString();
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) {
+    const body = (await res.json().catch(() => null)) as { error?: { errors?: { reason?: string }[] } } | null;
+    if (body?.error?.errors?.[0]?.reason === "quotaExceeded") throw new SearchError("You've used today's free searches. Favourites and playlists still play. Search works again after 3 to 4 PM (Malaysia time).");
+    throw new SearchError("YouTube search isn't working right now. Try again later.");
+  }
+  return (await res.json()) as T;
+}
+
+type Thumbs = { [k: string]: { url?: string } | undefined };
+const bestThumb = (t?: Thumbs) => t?.high?.url ?? t?.medium?.url ?? t?.default?.url ?? null;
+
+export async function searchAlbums(query: string): Promise<Album[]> {
+  const q = query.trim().replace(/\s+/g, " ").slice(0, 100);
+  if (!q) return [];
+  const day = new Date().toISOString().slice(0, 10);
+  const hit = albumCache.get(q.toLowerCase());
+  if (hit && hit.day === day) return hit.albums;
+
+  const data = await ytGet<{
+    items?: { id?: { playlistId?: string }; snippet?: { title?: string; channelTitle?: string; publishedAt?: string; thumbnails?: Thumbs } }[];
+  }>("search", { part: "snippet", type: "playlist", maxResults: "25", q });
+  const all = (data.items ?? [])
+    .filter((i) => i.id?.playlistId)
+    .map((i) => {
+      const channel = decodeEntities(i.snippet?.channelTitle ?? "");
+      return {
+        listId: i.id!.playlistId!,
+        title: decodeEntities(i.snippet?.title ?? "Untitled").replace(/^(Album|EP|Single)\s+-\s+/i, "").slice(0, 200),
+        artist: channel.replace(/ - Topic$/, "").slice(0, 120),
+        year: i.snippet?.publishedAt?.slice(0, 4) ?? null,
+        thumb: bestThumb(i.snippet?.thumbnails),
+        official: i.id!.playlistId!.startsWith("OLAK5uy_") || / - Topic$/.test(channel),
+      };
+    });
+  // Real albums first. Fan-made playlists only if YouTube has no real ones.
+  const official = all.filter((a) => a.official);
+  const albums = (official.length ? official : all.slice(0, 8)).map(({ official: _o, ...a }) => a);
+
+  if (albumCache.size > 200) albumCache.clear();
+  albumCache.set(q.toLowerCase(), { day, albums });
+  return albums;
+}
+
+// The songs of an album, in order. Costs 1 to 2 units.
+const albumTracksCache = new Map<string, Track[]>();
+export async function getAlbumTracks(listId: string): Promise<Track[]> {
+  const hit = albumTracksCache.get(listId);
+  if (hit) return hit;
+  const data = await ytGet<{
+    items?: { snippet?: { title?: string; videoOwnerChannelTitle?: string; resourceId?: { videoId?: string } } }[];
+  }>("playlistItems", { part: "snippet", playlistId: listId, maxResults: "50" });
+  const tracks: Track[] = (data.items ?? [])
+    .filter((i) => i.snippet?.resourceId?.videoId && !/^(Deleted|Private) video$/.test(i.snippet?.title ?? ""))
+    .map((i) => ({
+      videoId: i.snippet!.resourceId!.videoId!,
+      title: decodeEntities(i.snippet?.title ?? "Untitled").slice(0, 200),
+      channel: decodeEntities(i.snippet?.videoOwnerChannelTitle ?? "").replace(/ - Topic$/, "").slice(0, 120),
+      durationSec: null,
+    }));
+  if (tracks.length) {
+    const d = await ytGet<{ items?: { id: string; contentDetails?: { duration?: string } }[] }>("videos", {
+      part: "contentDetails",
+      id: tracks.map((t) => t.videoId).join(","),
+    }).catch(() => null);
+    const len = new Map((d?.items ?? []).map((v) => [v.id, isoDuration(v.contentDetails?.duration)]));
+    for (const t of tracks) t.durationSec = len.get(t.videoId) ?? null;
+  }
+  if (albumTracksCache.size > 100) albumTracksCache.clear();
+  albumTracksCache.set(listId, tracks);
+  return tracks;
+}
+
+// ---- Play history (for Quick picks and "Because you played") ----
+export async function getQuickPicks(): Promise<Track[]> {
+  // Songs you play most, newer plays first; topped up with Favourites.
+  const played = await db.musicTrack.findMany({
+    where: { lastPlayedAt: { not: null } },
+    orderBy: [{ playCount: "desc" }, { lastPlayedAt: "desc" }],
+    take: 30,
+  });
+  const recent = [...played].sort((a, b) => (b.lastPlayedAt?.getTime() ?? 0) - (a.lastPlayedAt?.getTime() ?? 0));
+  const picks = [...recent.slice(0, 4), ...played].filter((t, i, all) => all.findIndex((x) => x.videoId === t.videoId) === i);
+  if (picks.length < 9) {
+    const favs = await db.musicTrack.findMany({ where: { favourite: true }, orderBy: { favAt: "desc" }, take: 9 });
+    for (const f of favs) if (!picks.some((p) => p.videoId === f.videoId)) picks.push(f);
+  }
+  return picks.slice(0, 9).map(toTrack);
+}
+
+export async function getLastPlayed(): Promise<Track | null> {
+  const t = await db.musicTrack.findFirst({ where: { lastPlayedAt: { not: null } }, orderBy: { lastPlayedAt: "desc" } });
+  return t ? toTrack(t) : null;
 }
 
 // ---- Typing suggestions ----
