@@ -2,7 +2,8 @@
 //
 // - The vault password is never saved. It is turned into a key with scrypt (slow on purpose,
 //   so guessing is slow too), and the key is kept only in the server's memory while unlocked.
-// - Each item is one encrypted blob (AES-256-GCM): its name, username, website, note and fields.
+// - Each item is one encrypted blob (AES-256-GCM): its name, website, note and one or more
+//   accounts (each with its own username and fields, e.g. two Google accounts in one item).
 //   The database and backups only ever hold the encrypted text.
 // - The vault locks itself after LOCK_MINUTES without use, on sign-out and on auto-lock.
 import crypto from "node:crypto";
@@ -16,7 +17,9 @@ export const LOCK_MINUTES = 5;
 const MAX_TRIES = 5;
 
 export type VaultField = { label: string; value: string; secret: boolean };
-export type VaultPlain = { name: string; username: string; website: string; note: string; fields: VaultField[] };
+export type VaultAccount = { label: string; username: string; fields: VaultField[] };
+export type VaultPlain = { name: string; website: string; note: string; accounts: VaultAccount[] };
+export const MAX_ACCOUNTS = 10;
 
 // Kept on globalThis so every part of the server sees the same unlocked state.
 type State = { key: Buffer | null; lastUse: number; wrong: number; waitUntil: number };
@@ -144,13 +147,12 @@ export async function changeVaultPassword(current: string, next: string): Promis
 
 export const sealItem = (plain: VaultPlain) => seal(vaultKey(), JSON.stringify(plain));
 
+// Items saved before accounts existed had one username and one list of fields: that becomes account 1.
+type StoredItem = Partial<VaultPlain> & { username?: string; fields?: VaultField[] };
 export function openItem(data: string): VaultPlain {
-  const p = JSON.parse(open(vaultKey(), data)) as Partial<VaultPlain>;
-  return {
-    name: p.name ?? "",
-    username: p.username ?? "",
-    website: p.website ?? "",
-    note: p.note ?? "",
-    fields: Array.isArray(p.fields) ? p.fields : [],
-  };
+  const p = JSON.parse(open(vaultKey(), data)) as StoredItem;
+  const accounts: VaultAccount[] = Array.isArray(p.accounts)
+    ? p.accounts.map((a) => ({ label: a?.label ?? "", username: a?.username ?? "", fields: Array.isArray(a?.fields) ? a.fields : [] }))
+    : [{ label: "", username: p.username ?? "", fields: Array.isArray(p.fields) ? p.fields : [] }];
+  return { name: p.name ?? "", website: p.website ?? "", note: p.note ?? "", accounts: accounts.length ? accounts : [{ label: "", username: "", fields: [] }] };
 }

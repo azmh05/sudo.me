@@ -22,7 +22,7 @@ export function MiniPlayer() {
       <div
         role="region"
         aria-label="Music player"
-        className="no-print pop fixed bottom-[calc(80px+env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(720px,calc(100%-24px))] -translate-x-1/2 px-3 py-2.5 lg:bottom-5"
+        className="no-print pop fixed bottom-[calc(80px+env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(720px,calc(100%-24px))] -translate-x-1/2 px-3 py-2.5 sm:bottom-5 widgets:rounded-[20px] widgets:sm:bottom-[92px] widgets:lg:bottom-[104px]"
       >
         {m.notice && <p className="mb-1.5 px-1 text-[12.5px] text-negative">{m.notice}</p>}
         <div className="flex items-center gap-3">

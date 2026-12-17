@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { findLyrics, getAlbumTracks, getLastPlayed, getQuickPicks, searchAlbums, searchYouTube, SearchError, youtubeSuggestions, type Lyrics } from "@/lib/music";
+import { findLyrics, getAlbumTracks, getQuickPicks, searchAlbums, searchYouTube, SearchError, youtubeSuggestions, type Lyrics } from "@/lib/music";
 import { parseListId, tidySong, VIDEO_ID, type Album, type Track } from "@/lib/music-types";
 import type { ActionResult } from "@/lib/types";
 
@@ -74,20 +74,11 @@ export async function openAlbum(listId: string): Promise<{ tracks?: Track[]; err
   }
 }
 
-// The Music home page: Quick picks from what you play, plus songs and albums like your last song.
-export type MusicHome = { quickPicks: Track[]; because: { seed: Track; artist: string; tracks: Track[]; albums: Album[] } | null };
-export async function getMusicHome(withSuggestions: boolean): Promise<MusicHome> {
+// The Music home page: Quick picks from what you play most.
+export type MusicHome = { quickPicks: Track[] };
+export async function getMusicHome(): Promise<MusicHome> {
   await requireUser();
-  const [quickPicks, last] = await Promise.all([getQuickPicks(), getLastPlayed()]);
-  if (!withSuggestions || !last) return { quickPicks, because: null };
-  const { artist } = tidySong(last.title, last.channel);
-  try {
-    const [found, albums] = await Promise.all([searchYouTube(artist), searchAlbums(artist).catch(() => [] as Album[])]);
-    const tracks = found.filter((t) => t.videoId !== last.videoId).slice(0, 10);
-    return { quickPicks, because: { seed: last, artist, tracks, albums: albums.slice(0, 8) } };
-  } catch {
-    return { quickPicks, because: null };
-  }
+  return { quickPicks: await getQuickPicks() };
 }
 
 // Remembers that a song was played (for Quick picks). Not shown in the activity log.

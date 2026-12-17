@@ -40,6 +40,7 @@ import {
   saveVaultItem,
   setupVault,
   unlockVaultAction,
+  type VaultAccountInput,
   type VaultItemInput,
   type VaultItemRow,
   type VaultView,
@@ -218,7 +219,7 @@ function OpenVault({ view, refresh, onLocked }: { view: Extract<VaultView, { sta
   const shown = view.items.filter((i) => {
     if (cat !== null && i.categoryId !== cat) return false;
     const s = q.trim().toLowerCase();
-    return !s || i.name.toLowerCase().includes(s) || i.username.toLowerCase().includes(s) || i.website.toLowerCase().includes(s);
+    return !s || i.name.toLowerCase().includes(s) || i.accounts.some((a) => a.username.toLowerCase().includes(s)) || i.website.toLowerCase().includes(s);
   });
   const selected = view.items.find((i) => i.id === selectedId) ?? null;
 
@@ -295,7 +296,7 @@ function OpenVault({ view, refresh, onLocked }: { view: Extract<VaultView, { sta
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[14px]">{i.name}</span>
-                        <span className="block truncate text-[12.5px] text-faint">{i.username || i.website || " "}</span>
+                        <span className="block truncate text-[12.5px] text-faint">{i.accounts.length > 1 ? `${i.accounts.length} accounts` : i.accounts[0]?.username || i.website || " "}</span>
                       </span>
                       <span className="hidden shrink-0 text-[12.5px] text-faint sm:block">{c?.name}</span>
                     </button>
@@ -421,9 +422,9 @@ function Detail({
   flash: (m: string) => void;
   refresh: () => Promise<void>;
 }) {
-  const [shown, setShown] = useState<Record<number, string>>({});
+  const [shown, setShown] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const timers = useRef<Record<number, number>>({});
+  const timers = useRef<Record<string, number>>({});
   const Icon = iconOf(category?.icon);
 
   useEffect(() => {
@@ -431,8 +432,10 @@ function Detail({
     return () => Object.values(t).forEach((id) => window.clearTimeout(id));
   }, []);
 
-  const fetchValue = async (i: number) => {
-    const r = await revealVaultField(item.id, i);
+  // Secrets are named "account-field", e.g. "1-0" is the first field of the second account.
+  const fetchValue = async (k: string) => {
+    const [a, i] = k.split("-").map(Number);
+    const r = await revealVaultField(item.id, a, i);
     if (!handle(r)) {
       if (r.error) flash(r.error);
       return null;
@@ -440,7 +443,7 @@ function Detail({
     return r.value ?? null;
   };
 
-  const toggle = async (i: number) => {
+  const toggle = async (i: string) => {
     if (shown[i] !== undefined) {
       setShown(({ [i]: _gone, ...rest }) => rest);
       return;
@@ -452,7 +455,7 @@ function Detail({
     timers.current[i] = window.setTimeout(() => setShown(({ [i]: _gone, ...rest }) => rest), SHOW_SECONDS * 1000);
   };
 
-  const copy = async (label: string, value: string | null, secretIndex?: number) => {
+  const copy = async (label: string, value: string | null, secretIndex?: string) => {
     const v = value ?? (secretIndex !== undefined ? (shown[secretIndex] ?? (await fetchValue(secretIndex))) : null);
     if (v === null) return;
     try {
@@ -478,36 +481,54 @@ function Detail({
       </div>
 
       <dl className="mt-3">
-        {item.username && (
-          <Row label="Username">
-            <span className="min-w-0 flex-1 truncate">{item.username}</span>
-            <IconBtn title="Copy username" onClick={() => void copy("Username", item.username)}><Copy className="size-3.5" /></IconBtn>
-          </Row>
-        )}
-        {item.fields.map((f, i) => (
-          <Row key={i} label={f.label}>
-            {f.secret ? (
-              <>
-                {shown[i] !== undefined ? (
-                  <span className="min-w-0 flex-1 break-all font-mono text-[13.5px]">
-                    {shown[i]} <span className="ml-1 font-sans text-[12px] text-faint">hides in {SHOW_SECONDS} s</span>
-                  </span>
-                ) : (
-                  <span className="min-w-0 flex-1 tracking-[0.2em] text-muted">••••••••</span>
-                )}
-                <IconBtn title={shown[i] !== undefined ? "Hide" : "Show"} onClick={() => void toggle(i)}>
-                  {shown[i] !== undefined ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                </IconBtn>
-                <IconBtn title={`Copy ${f.label}`} onClick={() => void copy(f.label, null, i)}><Copy className="size-3.5" /></IconBtn>
-              </>
-            ) : (
-              <>
-                <span className="min-w-0 flex-1 break-words">{f.value}</span>
-                <IconBtn title={`Copy ${f.label}`} onClick={() => void copy(f.label, f.value)}><Copy className="size-3.5" /></IconBtn>
-              </>
-            )}
-          </Row>
-        ))}
+        {item.accounts.map((acc, a) => {
+          const boxed = item.accounts.length > 1 || Boolean(acc.label);
+          const rows = (
+            <>
+              {acc.username && (
+                <Row label="Username">
+                  <span className="min-w-0 flex-1 truncate">{acc.username}</span>
+                  <IconBtn title="Copy username" onClick={() => void copy("Username", acc.username)}><Copy className="size-3.5" /></IconBtn>
+                </Row>
+              )}
+              {acc.fields.map((f, i) => {
+                const k = `${a}-${i}`;
+                return (
+                  <Row key={k} label={f.label}>
+                    {f.secret ? (
+                      <>
+                        {shown[k] !== undefined ? (
+                          <span className="min-w-0 flex-1 break-all font-mono text-[13.5px]">
+                            {shown[k]} <span className="ml-1 font-sans text-[12px] text-faint">hides in {SHOW_SECONDS} s</span>
+                          </span>
+                        ) : (
+                          <span className="min-w-0 flex-1 tracking-[0.2em] text-muted">••••••••</span>
+                        )}
+                        <IconBtn title={shown[k] !== undefined ? "Hide" : "Show"} onClick={() => void toggle(k)}>
+                          {shown[k] !== undefined ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                        </IconBtn>
+                        <IconBtn title={`Copy ${f.label}`} onClick={() => void copy(f.label, null, k)}><Copy className="size-3.5" /></IconBtn>
+                      </>
+                    ) : (
+                      <>
+                        <span className="min-w-0 flex-1 break-words">{f.value}</span>
+                        <IconBtn title={`Copy ${f.label}`} onClick={() => void copy(f.label, f.value)}><Copy className="size-3.5" /></IconBtn>
+                      </>
+                    )}
+                  </Row>
+                );
+              })}
+            </>
+          );
+          return boxed ? (
+            <div key={a} className="mb-3 rounded-xl border border-line px-3.5 pt-2.5 [&>div:last-child]:border-b-0">
+              <p className="text-[12px] font-semibold text-accent">{accountName(acc.label, a)}</p>
+              {rows}
+            </div>
+          ) : (
+            <div key={a}>{rows}</div>
+          );
+        })}
         {item.website && (
           <Row label="Website">
             <span className="min-w-0 flex-1 truncate">{item.website}</span>
@@ -554,6 +575,8 @@ function Detail({
   );
 }
 
+const accountName = (label: string, i: number) => (label ? `Account ${i + 1} · ${label}` : `Account ${i + 1}`);
+
 function Row({ label, last, children }: { label: string; last?: boolean; children: React.ReactNode }) {
   return (
     <div className={cn("py-3", !last && "border-b border-line")}>
@@ -564,6 +587,9 @@ function Row({ label, last, children }: { label: string; last?: boolean; childre
 }
 
 type FieldDraft = { label: string; value: string; secret: boolean; keep?: number };
+type AccountDraft = { label: string; username: string; from?: number; fields: FieldDraft[] };
+const MAX_ACCOUNTS = 10;
+const newAccount = (): AccountDraft => ({ label: "", username: "", fields: [{ label: "Password", value: "", secret: true }] });
 
 function ItemForm({
   item,
@@ -579,16 +605,20 @@ function ItemForm({
   handle: (r: { locked?: true; error?: string }) => boolean;
 }) {
   const [categoryId, setCategoryId] = useState<number | null>(item?.categoryId ?? defaultCategory ?? categories[0]?.id ?? null);
-  const [fields, setFields] = useState<FieldDraft[]>(() =>
+  const [accounts, setAccounts] = useState<AccountDraft[]>(() =>
     item
-      ? item.fields.map((f, i) => ({ label: f.label, value: f.value ?? "", secret: f.secret, keep: f.secret ? i : undefined }))
-      : [{ label: "Password", value: "", secret: true }],
+      ? item.accounts.map((acc, a) => ({
+          label: acc.label,
+          username: acc.username,
+          from: a,
+          fields: acc.fields.map((f, i) => ({ label: f.label, value: f.value ?? "", secret: f.secret, keep: f.secret ? i : undefined })),
+        }))
+      : [newAccount()],
   );
-  const [showing, setShowing] = useState<Record<number, boolean>>({});
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
 
-  const setField = (i: number, patch: Partial<FieldDraft>) => setFields((fs) => fs.map((f, j) => (j === i ? { ...f, ...patch } : f)));
+  const setAccount = (a: number, patch: Partial<AccountDraft>) => setAccounts((list) => list.map((x, j) => (j === a ? { ...x, ...patch } : x)));
 
   return (
     <form
@@ -601,17 +631,23 @@ function ItemForm({
           id: item?.id,
           categoryId,
           name: String(fd.get("name") ?? ""),
-          username: String(fd.get("username") ?? ""),
           website: String(fd.get("website") ?? ""),
           note: String(fd.get("note") ?? ""),
-          // A secret left empty while editing keeps its saved value.
-          fields: fields.map((f) => (f.keep !== undefined && !f.value ? { ...f, keep: f.keep } : { label: f.label, value: f.value, secret: f.secret })),
+          accounts: accounts.map(
+            (acc): VaultAccountInput => ({
+              label: acc.label,
+              username: acc.username,
+              from: acc.from,
+              // A secret left empty while editing keeps its saved value.
+              fields: acc.fields.map((f) => (f.keep !== undefined && !f.value ? { ...f, keep: f.keep } : { label: f.label, value: f.value, secret: f.secret })),
+            }),
+          ),
         };
         start(async () => {
           const r = await saveVaultItem(input);
           if (r.locked) return void handle(r);
           if (r.error) return setError(r.error);
-          onDone(item?.id);
+          onDone(("id" in r && r.id) || item?.id);
         });
       }}
     >
@@ -632,13 +668,84 @@ function ItemForm({
       </div>
       <div>
         <label htmlFor="v-name" className="label">Name</label>
-        <input id="v-name" name="name" required maxLength={100} defaultValue={item?.name} placeholder="e.g. My bank" className="input" />
-      </div>
-      <div>
-        <label htmlFor="v-user" className="label">Username or email</label>
-        <input id="v-user" name="username" maxLength={200} defaultValue={item?.username} className="input" />
+        <input id="v-name" name="name" required maxLength={100} defaultValue={item?.name} placeholder="e.g. Google" className="input" />
       </div>
 
+      {accounts.map((acc, a) => (
+        <AccountEditor
+          key={a}
+          index={a}
+          many={accounts.length > 1}
+          draft={acc}
+          onChange={(patch) => setAccount(a, patch)}
+          onRemove={() => setAccounts((list) => list.filter((_, j) => j !== a))}
+        />
+      ))}
+      {accounts.length < MAX_ACCOUNTS && (
+        <button
+          type="button"
+          onClick={() => setAccounts((list) => [...list, newAccount()])}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-dashed border-faint text-[13.5px] font-medium text-accent hover:bg-subtle"
+        >
+          <Plus className="size-4" strokeWidth={2} /> Add another account
+        </button>
+      )}
+
+      <div>
+        <label htmlFor="v-site" className="label">Website</label>
+        <input id="v-site" name="website" maxLength={300} defaultValue={item?.website} placeholder="Optional" className="input" />
+      </div>
+      <div>
+        <label htmlFor="v-note" className="label">Note</label>
+        <textarea id="v-note" name="note" maxLength={2000} rows={3} defaultValue={item?.note} placeholder="Optional" className="input h-auto py-2" />
+      </div>
+      <FormError message={error} />
+      <button type="submit" disabled={pending} className="btn-primary w-full">{pending ? "Saving…" : "Save"}</button>
+    </form>
+  );
+}
+
+// One account inside an item: an optional name (e.g. Personal), a username and its fields.
+function AccountEditor({
+  index,
+  many,
+  draft,
+  onChange,
+  onRemove,
+}: {
+  index: number;
+  many: boolean;
+  draft: AccountDraft;
+  onChange: (patch: Partial<AccountDraft>) => void;
+  onRemove: () => void;
+}) {
+  const [showing, setShowing] = useState<Record<number, boolean>>({});
+  const id = `v-acc-${index}`;
+  const fields = draft.fields;
+  const setField = (i: number, patch: Partial<FieldDraft>) => onChange({ fields: fields.map((f, j) => (j === i ? { ...f, ...patch } : f)) });
+
+  return (
+    <div className={cn("space-y-3", many && "rounded-xl border border-line p-3.5")}>
+      {many && (
+        <div className="flex items-center gap-2">
+          <p className="shrink-0 text-[12.5px] font-semibold text-accent">Account {index + 1}</p>
+          <input
+            value={draft.label}
+            onChange={(e) => onChange({ label: e.target.value })}
+            placeholder="Name it, e.g. Personal (optional)"
+            aria-label={`Account ${index + 1} name`}
+            maxLength={60}
+            className="input h-8 min-w-0 flex-1 text-[13px]"
+          />
+          <button type="button" title="Remove this account" aria-label={`Remove account ${index + 1}`} onClick={onRemove} className="grid size-8 shrink-0 place-items-center rounded-lg text-faint hover:text-negative">
+            <Trash2 className="size-4" />
+          </button>
+        </div>
+      )}
+      <div>
+        <label htmlFor={`${id}-user`} className="label">Username or email</label>
+        <input id={`${id}-user`} value={draft.username} onChange={(e) => onChange({ username: e.target.value })} maxLength={200} className="input" />
+      </div>
       <div className="space-y-2">
         <p className="label mb-0">Fields <span className="font-normal text-faint">(password, PIN, security answers…)</span></p>
         {fields.map((f, i) => (
@@ -661,28 +768,17 @@ function ItemForm({
             >
               {f.secret ? showing[i] ? <EyeOff className="size-4" /> : <Eye className="size-4" /> : <Globe className="size-4" />}
             </button>
-            <button type="button" title="Remove field" onClick={() => setFields((fs) => fs.filter((_, j) => j !== i))} className="grid size-9 shrink-0 place-items-center rounded-lg text-faint hover:text-negative">
+            <button type="button" title="Remove field" onClick={() => onChange({ fields: fields.filter((_, j) => j !== i) })} className="grid size-9 shrink-0 place-items-center rounded-lg text-faint hover:text-negative">
               <X className="size-4" />
             </button>
           </div>
         ))}
         <div className="flex gap-3 text-[13px]">
-          <button type="button" onClick={() => setFields((fs) => [...fs, { label: "", value: "", secret: true }])} className="text-muted hover:text-ink">+ Secret field</button>
-          <button type="button" onClick={() => setFields((fs) => [...fs, { label: "", value: "", secret: false }])} className="text-muted hover:text-ink">+ Normal field</button>
+          <button type="button" onClick={() => onChange({ fields: [...fields, { label: "", value: "", secret: true }] })} className="text-muted hover:text-ink">+ Secret field</button>
+          <button type="button" onClick={() => onChange({ fields: [...fields, { label: "", value: "", secret: false }] })} className="text-muted hover:text-ink">+ Normal field</button>
         </div>
       </div>
-
-      <div>
-        <label htmlFor="v-site" className="label">Website</label>
-        <input id="v-site" name="website" maxLength={300} defaultValue={item?.website} placeholder="Optional" className="input" />
-      </div>
-      <div>
-        <label htmlFor="v-note" className="label">Note</label>
-        <textarea id="v-note" name="note" maxLength={2000} rows={3} defaultValue={item?.note} placeholder="Optional" className="input h-auto py-2" />
-      </div>
-      <FormError message={error} />
-      <button type="submit" disabled={pending} className="btn-primary w-full">{pending ? "Saving…" : "Save"}</button>
-    </form>
+    </div>
   );
 }
 

@@ -18,12 +18,12 @@ export function CashflowChart({
           <div key={d.key} className="flex h-full flex-1 items-end justify-center gap-1">
             <div
               title={`Income ${formatRM(d.income)}`}
-              className={`w-full rounded-t-[3px] transition-[height] duration-500 ${i === data.length - 1 ? "bg-accent" : "bg-ink"}`}
+              className="w-full rounded-t-[5px] bg-accent transition-[height] duration-500"
               style={{ height: `${(d.income / max) * 100}%`, minHeight: d.income ? 3 : 0 }}
             />
             <div
               title={`Spending ${formatRM(d.expense)}`}
-              className="w-full rounded-t-[3px] bg-sand transition-[height] duration-500"
+              className="w-full rounded-t-[5px] bg-sand transition-[height] duration-500"
               style={{ height: `${(d.expense / max) * 100}%`, minHeight: d.expense ? 3 : 0 }}
             />
           </div>
@@ -35,12 +35,15 @@ export function CashflowChart({
         ))}
       </div>
       <div className="mt-3 flex items-center gap-4 text-[12px] text-muted">
-        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-ink" />Income</span>
+        <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-accent" />Income</span>
         <span className="flex items-center gap-1.5"><span className="size-2 rounded-full bg-sand" />Spending</span>
       </div>
     </div>
   );
 }
+
+// Apple-style colours for the spending bars, in order.
+const BAR_COLOURS = ["#007aff", "#34c759", "#ff9500", "#af52de", "#ff2d55", "#5ac8fa", "#8e8e93"];
 
 export function CategoryBars({ items, limit = 6 }: { items: { name: string; amount: number }[]; limit?: number }) {
   const total = items.reduce((s, i) => s + i.amount, 0);
@@ -50,11 +53,11 @@ export function CategoryBars({ items, limit = 6 }: { items: { name: string; amou
 
   return (
     <ul>
-      {rows.map((i) => (
+      {rows.map((i, idx) => (
         <li key={i.name} className="grid h-10 grid-cols-[minmax(0,110px)_1fr_auto] items-center gap-3.5 text-[14px]">
           <span className="truncate">{i.name}</span>
-          <div className="h-1 overflow-hidden rounded-full bg-sand">
-            <div className="h-full rounded-full bg-ink" style={{ width: `${percent(i.amount, total)}%` }} />
+          <div className="h-[7px] overflow-hidden rounded-full bg-sand">
+            <div className="h-full rounded-full" style={{ width: `${percent(i.amount, total)}%`, background: BAR_COLOURS[idx % BAR_COLOURS.length] }} />
           </div>
           <span className="whitespace-nowrap text-right tabular-nums text-muted">
             {formatRM(i.amount, { cents: false })} · {percent(i.amount, total)}%

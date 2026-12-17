@@ -25,7 +25,7 @@ export function TopBar({
 }) {
   return (
     <header className="no-print relative z-30 flex items-center gap-3">
-      <Link href="/" aria-label="zak.hub, go to Dashboard" className="shrink-0 lg:hidden">
+      <Link href="/" aria-label="zak.hub, go to Dashboard" className="shrink-0 sm:hidden widgets:sm:block">
         <Brand />
       </Link>
 
@@ -34,7 +34,7 @@ export function TopBar({
         onClick={openSearch}
         title="Search (Ctrl K)"
         aria-label="Search"
-        className="ml-auto flex h-9 items-center gap-[9px] rounded-[9px] border border-line px-3 text-[13px] text-muted transition-colors hover:text-ink sm:w-[320px] lg:ml-0"
+        className="ml-auto flex h-9 items-center gap-[9px] rounded-[9px] bg-black/5 px-3 text-[13px] text-muted transition-colors hover:text-ink dark:bg-white/10 sm:w-[280px] sm:ml-0 widgets:rounded-full widgets:shadow-[var(--card-shadow)] widgets:[background:var(--card-bg)] widgets:backdrop-blur-2xl widgets:sm:ml-auto"
       >
         <Search className="size-[17px] shrink-0" strokeWidth={1.6} />
         <span className="hidden sm:inline">Search…</span>

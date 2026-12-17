@@ -215,7 +215,7 @@ have one). **Brave:** turn on brave://settings/privacy → "Use Google services 
   playing; type your password to carry on where you were.
 - **Receipts and files:** attach a PDF or photo when you mark a bill paid, add a transaction,
   log a vehicle service, or add a Profile entry. Files are stored encrypted.
-- The font (Geist) is bundled in `src/app/fonts`, so nothing loads from the internet.
+- The font (Inter) is bundled in `src/app/fonts`, so nothing loads from the internet.
 
 ## Vault
 

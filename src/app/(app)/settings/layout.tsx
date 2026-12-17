@@ -8,6 +8,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
       <SubTabs
         tabs={[
           { href: "/settings", label: "Security" },
+          { href: "/settings/appearance", label: "Appearance" },
           { href: "/settings/notifications", label: "Notifications" },
           { href: "/settings/data", label: "Export & backups" },
           { href: "/settings/activity", label: "Activity" },
