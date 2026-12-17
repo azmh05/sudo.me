@@ -7,6 +7,7 @@ import {
   changeVaultPassword,
   createVault,
   lockVault,
+  MAX_ACCOUNTS,
   openItem,
   sealItem,
   unlockVault,
@@ -17,14 +18,14 @@ import {
 
 export type VaultCategoryRow = { id: number; name: string; icon: string; count: number };
 /** Secret field values are left out; they are fetched one at a time with revealVaultField. */
+export type VaultAccountRow = { label: string; username: string; fields: { label: string; secret: boolean; value: string | null }[] };
 export type VaultItemRow = {
   id: number;
   categoryId: number | null;
   name: string;
-  username: string;
   website: string;
   note: string;
-  fields: { label: string; secret: boolean; value: string | null }[];
+  accounts: VaultAccountRow[];
   updatedAt: string;
 };
 export type VaultView =
@@ -64,10 +65,13 @@ export async function getVault(): Promise<VaultView> {
           id: r.id,
           categoryId: r.categoryId,
           name: p.name,
-          username: p.username,
           website: p.website,
           note: p.note,
-          fields: p.fields.map((f) => ({ label: f.label, secret: f.secret, value: f.secret ? null : f.value })),
+          accounts: p.accounts.map((a) => ({
+            label: a.label,
+            username: a.username,
+            fields: a.fields.map((f) => ({ label: f.label, secret: f.secret, value: f.secret ? null : f.value })),
+          })),
           updatedAt: r.updatedAt.toISOString(),
         };
       })
@@ -105,11 +109,11 @@ export async function lockVaultAction(): Promise<void> {
   lockVault();
 }
 
-export async function revealVaultField(itemId: number, index: number): Promise<{ value?: string; locked?: true; error?: string }> {
+export async function revealVaultField(itemId: number, account: number, index: number): Promise<{ value?: string; locked?: true; error?: string }> {
   return guard(async () => {
     const row = await db.vaultItem.findUnique({ where: { id: Number(itemId) } });
     if (!row) return { error: "That item no longer exists." };
-    const f = openItem(row.data).fields[Number(index)];
+    const f = openItem(row.data).accounts[Number(account)]?.fields[Number(index)];
     return f ? { value: f.value } : { error: "That field no longer exists." };
   });
 }
@@ -118,9 +122,15 @@ export type VaultItemInput = {
   id?: number;
   categoryId: number | null;
   name: string;
-  username: string;
   website: string;
   note: string;
+  accounts: VaultAccountInput[];
+};
+export type VaultAccountInput = {
+  label: string;
+  username: string;
+  /** Which saved account this was (while editing), so blank secrets can keep their saved value. */
+  from?: number;
   /** A secret field left blank while editing sends keep: its old position, to keep the saved value. */
   fields: (VaultField & { keep?: number })[];
 };
@@ -134,23 +144,28 @@ export async function saveVaultItem(input: VaultItemInput): Promise<Result> {
 
     const old = input.id ? await db.vaultItem.findUnique({ where: { id: Number(input.id) } }) : null;
     if (input.id && !old) return { error: "That item no longer exists." };
-    const oldFields = old ? openItem(old.data).fields : [];
+    const oldAccounts = old ? openItem(old.data).accounts : [];
 
-    const fields: VaultField[] = (Array.isArray(input.fields) ? input.fields : [])
-      .slice(0, 20)
-      .map((f) => {
-        const label = str(f?.label, 60);
-        const kept = typeof f?.keep === "number" ? oldFields[f.keep] : undefined;
-        return { label, secret: Boolean(f?.secret), value: kept ? kept.value : String(f?.value ?? "").slice(0, 2000) };
-      })
-      .filter((f) => f.label && f.value);
+    const accounts = (Array.isArray(input.accounts) ? input.accounts : []).slice(0, MAX_ACCOUNTS).map((acc) => {
+      const oldFields = typeof acc?.from === "number" ? (oldAccounts[acc.from]?.fields ?? []) : [];
+      const fields: VaultField[] = (Array.isArray(acc?.fields) ? acc.fields : [])
+        .slice(0, 20)
+        .map((f) => {
+          const label = str(f?.label, 60);
+          const kept = typeof f?.keep === "number" ? oldFields[f.keep] : undefined;
+          return { label, secret: Boolean(f?.secret), value: kept ? kept.value : String(f?.value ?? "").slice(0, 2000) };
+        })
+        .filter((f) => f.label && f.value);
+      return { label: str(acc?.label, 60), username: str(acc?.username, 200), fields };
+    });
+    // Drop empty extra accounts, but always keep at least one.
+    const kept = accounts.filter((a, i) => i === 0 || a.username || a.fields.length);
 
     const data = sealItem({
       name,
-      username: str(input.username, 200),
       website: str(input.website, 300),
       note: str(input.note, 2000),
-      fields,
+      accounts: kept.length ? kept : [{ label: "", username: "", fields: [] }],
     });
     if (old) await db.vaultItem.update({ where: { id: old.id }, data: { data, categoryId } });
     else await db.vaultItem.create({ data: { data, categoryId } });
