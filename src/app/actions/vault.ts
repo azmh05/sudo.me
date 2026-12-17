@@ -135,7 +135,7 @@ export type VaultAccountInput = {
   fields: (VaultField & { keep?: number })[];
 };
 
-export async function saveVaultItem(input: VaultItemInput): Promise<Result> {
+export async function saveVaultItem(input: VaultItemInput): Promise<Result & { id?: number }> {
   return guard(async () => {
     const name = str(input?.name, 100);
     if (!name) return { error: "Give the item a name." };
@@ -168,8 +168,8 @@ export async function saveVaultItem(input: VaultItemInput): Promise<Result> {
       accounts: kept.length ? kept : [{ label: "", username: "", fields: [] }],
     });
     if (old) await db.vaultItem.update({ where: { id: old.id }, data: { data, categoryId } });
-    else await db.vaultItem.create({ data: { data, categoryId } });
-    return { ok: true as const };
+    const id = old ? old.id : (await db.vaultItem.create({ data: { data, categoryId } })).id;
+    return { ok: true as const, id };
   });
 }
 

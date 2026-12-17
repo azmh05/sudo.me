@@ -647,7 +647,7 @@ function ItemForm({
           const r = await saveVaultItem(input);
           if (r.locked) return void handle(r);
           if (r.error) return setError(r.error);
-          onDone(item?.id);
+          onDone(("id" in r && r.id) || item?.id);
         });
       }}
     >
