@@ -3,16 +3,10 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { APP_FULL_NAME, APP_NAME } from "@/lib/config";
 
-// Fonts are bundled with the Hub (no requests to Google), see src/app/fonts.
+// Inter is bundled with the Hub (no requests to Google), see src/app/fonts.
 const body = localFont({
-  src: [{ path: "./fonts/Geist-Variable.woff2", weight: "100 900", style: "normal" }],
+  src: [{ path: "./fonts/Inter-Variable.woff2", weight: "100 900", style: "normal" }],
   variable: "--font-body",
-  display: "swap",
-});
-// Manrope Bold is only for the "zak.hub" logo.
-const logo = localFont({
-  src: [{ path: "./fonts/Manrope-Bold.woff2", weight: "700", style: "normal" }],
-  variable: "--font-logo",
   display: "swap",
 });
 
@@ -30,12 +24,13 @@ export const viewport: Viewport = {
   ],
 };
 
-// Applies the saved theme (dark, light or auto) before the page paints, so there's no flash. Dark is the default.
-const themeScript = `(function(){try{var t=localStorage.getItem('theme');var d=t==='light'?false:t==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:true;document.documentElement.classList.toggle('dark',d)}catch(e){}})()`;
+// Applies the saved theme (dark, light or auto) and layout (Mac or Widgets) before the page paints,
+// so there's no flash. Dark and Mac are the defaults.
+const themeScript = `(function(){try{var r=document.documentElement;var t=localStorage.getItem('theme');var d=t==='light'?false:t==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:true;r.classList.toggle('dark',d);r.dataset.ui=localStorage.getItem('ui')==='widgets'?'widgets':'mac'}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${body.variable} ${logo.variable}`} suppressHydrationWarning>
+    <html lang="en" className={body.variable} data-ui="mac" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

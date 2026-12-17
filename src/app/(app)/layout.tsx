@@ -3,6 +3,7 @@ import { AppShell } from "@/components/AppShell";
 import { Sidebar } from "@/components/Sidebar";
 import { TopBar } from "@/components/TopBar";
 import { MobileNav } from "@/components/MobileNav";
+import { Dock } from "@/components/Dock";
 import { IdleLock } from "@/components/IdleLock";
 import { MusicProvider } from "@/components/music/MusicProvider";
 import { SearchPalette } from "@/components/SearchPalette";
@@ -32,6 +33,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       >
         {children}
       </AppShell>
+      <Dock />
       <MobileNav />
       <SearchPalette />
       <IdleLock minutes={user.idleLockMinutes} />

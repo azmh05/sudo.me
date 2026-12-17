@@ -23,7 +23,7 @@ export function MobileNav() {
   return (
     <>
       {open && (
-        <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px] lg:hidden" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[2px] sm:hidden" onClick={() => setOpen(false)}>
           <div
             className="pop absolute inset-x-3 bottom-[calc(76px+env(safe-area-inset-bottom))] p-2"
             onClick={(e) => e.stopPropagation()}
@@ -53,7 +53,7 @@ export function MobileNav() {
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl sm:hidden">
         <div className="mx-auto grid h-[68px] max-w-lg grid-cols-5">
           {primary.map(({ href, label, icon: Icon }) => {
             const active = isActive(pathname, href);
