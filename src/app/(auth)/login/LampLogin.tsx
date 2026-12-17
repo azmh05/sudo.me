@@ -1,14 +1,14 @@
 "use client";
 
 import { useActionState, useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Lock } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { loginAction } from "@/app/actions/auth";
 import { Brand } from "@/components/Brand";
 import { cn } from "@/lib/utils";
 
 // The lamp login: a dark room with a floor lamp. Pull its cord (drag it down, or press Enter) and
 // the light comes on and the password box appears; pull again to turn it off. The cord is a small
-// rope simulation, so it swings after each pull. The box takes the look of the chosen layout.
+// rope simulation, so it swings after each pull. The box looks the same in both layouts.
 
 // Rope: fixed at the lamp (AX, AY), N pieces, L0 long when resting. SVG units (viewBox 860 × 900).
 const AX = 468;
@@ -97,7 +97,7 @@ function useRope() {
   return { pts, grab, step, path, kick };
 }
 
-export function LampLogin({ name }: { name: string }) {
+export function LampLogin({ name, photo }: { name: string; photo: string | null }) {
   const [ready, setReady] = useState(false);
   const [lampOff, setLampOff] = useState(false); // the owner turned the lamp login off in Settings
   const [lit, setLit] = useState(false);
@@ -226,20 +226,16 @@ export function LampLogin({ name }: { name: string }) {
       {/* Warm room light */}
       <div aria-hidden className={cn("absolute inset-0 transition-opacity duration-700", on ? "opacity-100" : "opacity-0")} style={{ background: "radial-gradient(ellipse 70% 80% at 28% 36%, #6a4426 0%, #2e1d11 35%, #120c08 72%, #0a0806 100%)" }} />
 
-      {/* Top bar (Mac) or big clock (Widgets) */}
-      <div className={cn("absolute inset-x-0 top-0 z-10 hidden h-8 items-center px-5 text-[13px] font-medium text-white/75 transition-opacity duration-700 mac:flex", on ? "opacity-100" : "opacity-40")}>
+      {/* Top bar: the name of the site and the date and time */}
+      <div className={cn("absolute inset-x-0 top-0 z-10 flex h-8 items-center px-5 text-[13px] font-medium text-white/75 transition-opacity duration-700", on ? "opacity-100" : "opacity-40")}>
         <span className="[&_*]:!text-white/90 [&_span_span]:!text-[#0a84ff]"><Brand /></span>
         <span className="ml-auto tabular-nums">{now ? `${now.date}  ${now.time}` : ""}</span>
-      </div>
-      <div className={cn("absolute inset-x-0 top-[6vh] z-10 hidden text-center transition-opacity duration-700 widgets:block", on ? "opacity-100" : "opacity-30")}>
-        <p className="text-[17px] font-semibold text-white/80 sm:text-[20px]">{now?.long ?? ""}</p>
-        <p className="text-[64px] font-bold leading-none tracking-[-0.04em] text-white/95 tabular-nums sm:text-[96px]">{now?.clock ?? ""}</p>
       </div>
 
       <div className="relative grid h-full grid-rows-[1fr_auto] md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] md:grid-rows-1">
         {/* The lamp */}
         <div className="relative min-h-0">
-          <svg ref={svg} viewBox="0 0 860 900" preserveAspectRatio="xMidYMax meet" className="absolute inset-0 size-full touch-none select-none" aria-hidden>
+          <svg ref={svg} viewBox="0 0 860 900" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 size-full touch-none select-none" aria-hidden>
             <LampDefs />
             <g className={cn("transition-opacity duration-500", on ? "opacity-100" : "opacity-0")}>
               <path d="M370 172 L250 -60 L610 -60 L490 172Z" fill="url(#ll-up)" filter="url(#ll-b8)" />
@@ -290,19 +286,6 @@ export function LampLogin({ name }: { name: string }) {
               </>
             )}
           </svg>
-          {!lampOff && (
-            <button
-              type="button"
-              onClick={autoPull}
-              className={cn(
-                "absolute bottom-[18%] left-1/2 ml-[60px] text-[14px] font-medium text-white/50 transition-opacity duration-500 hover:text-white/80 focus-visible:text-white md:bottom-[40%]",
-                on ? "pointer-events-none opacity-0" : "opacity-100",
-              )}
-            >
-              <span className="mr-2 inline-block h-px w-8 bg-white/40 align-middle" />
-              Pull the cord
-            </button>
-          )}
         </div>
 
         {/* The password box */}
@@ -311,31 +294,25 @@ export function LampLogin({ name }: { name: string }) {
             action={action}
             aria-hidden={!on}
             className={cn(
-              "w-full max-w-[380px] transition-all duration-700",
+              "w-full max-w-[380px] text-center transition-all duration-700",
               on ? "translate-y-0 scale-100 opacity-100 blur-0 delay-200" : "pointer-events-none translate-y-4 scale-[0.97] opacity-0 blur-[6px]",
-              // Widgets: a frosted widget card
-              "widgets:rounded-[30px] widgets:bg-[#2a1f17]/65 widgets:p-6 widgets:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12),0_30px_80px_rgb(0_0_0/0.45)] widgets:backdrop-blur-2xl",
-              "mac:text-center",
             )}
           >
-            {/* Mac: picture, name and a round password field */}
-            <div className="hidden mac:block">
-              <div className="mx-auto grid size-24 place-items-center rounded-full bg-gradient-to-br from-[#5ac8fa] to-[#007aff] text-[40px] font-semibold text-white shadow-[0_10px_30px_rgb(0_0_0/0.4)]">
-                {name.slice(0, 1).toUpperCase()}
-              </div>
+            {/* Your picture (from Profile) and name, then a round password field */}
+            <div>
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo} alt="" className="mx-auto size-24 rounded-full object-cover shadow-[0_10px_30px_rgb(0_0_0/0.4)] ring-1 ring-white/15" />
+              ) : (
+                <div className="mx-auto grid size-24 place-items-center rounded-full bg-gradient-to-br from-[#5ac8fa] to-[#007aff] text-[40px] font-semibold text-white shadow-[0_10px_30px_rgb(0_0_0/0.4)]">
+                  {name.slice(0, 1).toUpperCase()}
+                </div>
+              )}
               <p className="mt-4 text-[22px] font-semibold">{name}</p>
-            </div>
-            {/* Widgets: lock icon and a greeting */}
-            <div className="hidden widgets:block">
-              <span className="grid size-11 place-items-center rounded-[13px] bg-white/10">
-                <Lock className="size-5" strokeWidth={2} />
-              </span>
-              <p className="mt-3.5 text-[24px] font-bold tracking-[-0.025em]">Welcome back, {name}</p>
-              <p className="mt-0.5 text-[14px] text-white/60">The light&apos;s on. Enter your password.</p>
             </div>
 
             <label htmlFor="lamp-password" className="sr-only">Password</label>
-            <div className="relative mx-auto mt-5 mac:w-[260px] widgets:mt-5">
+            <div className="relative mx-auto mt-5 w-[260px]">
               <input
                 ref={input}
                 id="lamp-password"
@@ -345,37 +322,24 @@ export function LampLogin({ name }: { name: string }) {
                 required
                 tabIndex={on ? 0 : -1}
                 placeholder={unlocking ? "Unlocking…" : "Enter password"}
-                className={cn(
-                  "w-full text-[15px] text-white outline-none placeholder:text-white/55",
-                  "mac:h-[38px] mac:rounded-full mac:border mac:border-white/20 mac:bg-white/15 mac:pl-4 mac:pr-11 mac:backdrop-blur-xl",
-                  "widgets:h-12 widgets:rounded-[14px] widgets:border widgets:border-white/12 widgets:bg-black/25 widgets:px-4",
-                )}
+                className="h-[38px] w-full rounded-full border border-white/20 bg-white/15 pl-4 pr-11 text-[15px] text-white outline-none backdrop-blur-xl placeholder:text-white/55"
               />
               <button
                 type="submit"
                 disabled={pending}
                 tabIndex={on ? 0 : -1}
                 aria-label="Unlock"
-                className="absolute right-[5px] top-1/2 hidden size-7 -translate-y-1/2 place-items-center rounded-full bg-white/25 text-white transition hover:bg-white/35 mac:grid"
+                className="absolute right-[5px] top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full bg-white/25 text-white transition hover:bg-white/35"
               >
                 <ArrowRight className="size-4" strokeWidth={2.4} />
               </button>
             </div>
-            <button
-              type="submit"
-              disabled={pending}
-              tabIndex={on ? 0 : -1}
-              className="mt-3 hidden h-[50px] w-full place-items-center rounded-full bg-[#0a84ff] text-[15px] font-semibold text-white shadow-[0_10px_26px_rgb(10_132_255/0.35)] transition hover:opacity-90 widgets:grid"
-            >
-              {pending ? "Unlocking…" : "Unlock"}
-            </button>
 
             {state?.error && (
               <p role="alert" className="mx-auto mt-3 max-w-[300px] rounded-lg bg-[#ff453a]/15 px-3 py-2 text-[13px] text-[#ff8a80]">
                 {state.error}
               </p>
             )}
-            {!lampOff && <p className="mt-4 text-[12px] text-white/55">Pull the cord again to turn the light off</p>}
           </form>
         </div>
       </div>
@@ -474,17 +438,15 @@ function LampDefs() {
   );
 }
 
-// The time for the top bar / clock, updated every half minute. Empty until the page has loaded.
+// The time for the top bar, updated every half minute. Empty until the page has loaded.
 function useClock() {
-  const [now, setNow] = useState<{ date: string; time: string; long: string; clock: string } | null>(null);
+  const [now, setNow] = useState<{ date: string; time: string } | null>(null);
   useEffect(() => {
     const tick = () => {
       const d = new Date();
       setNow({
         date: d.toLocaleDateString("en-MY", { weekday: "short", day: "numeric", month: "short" }),
         time: d.toLocaleTimeString("en-MY", { hour: "numeric", minute: "2-digit" }),
-        long: d.toLocaleDateString("en-MY", { weekday: "long", day: "numeric", month: "long" }),
-        clock: d.toLocaleTimeString("en-MY", { hour: "numeric", minute: "2-digit", hour12: false }),
       });
     };
     tick();
