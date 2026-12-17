@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { getCurrentPhotoId } from "@/lib/profile";
 import { LampLogin } from "./LampLogin";
 
 export const metadata = { title: "Unlock" };
@@ -11,5 +12,6 @@ export default async function LoginPage() {
   if (!owner) redirect("/setup");
   if (await getCurrentUser()) redirect("/");
 
-  return <LampLogin name={owner.name} />;
+  const photoId = await getCurrentPhotoId();
+  return <LampLogin name={owner.name} photo={photoId ? `/login/photo?v=${photoId}` : null} />;
 }

@@ -7,6 +7,7 @@ import { Brand } from "./Brand";
 import { NewMenu } from "./NewMenu";
 import { NotificationBell } from "./NotificationBell";
 import { openSearch } from "./SearchPalette";
+import { MenuButton } from "./Sidebar";
 import { UserMenu } from "./UserMenu";
 
 // The bar across the top: search, notifications, "+ New" and your picture (opens Profile).
@@ -25,7 +26,8 @@ export function TopBar({
 }) {
   return (
     <header className="no-print relative z-30 flex items-center gap-3">
-      <Link href="/" aria-label="zak.hub, go to Dashboard" className="shrink-0 sm:hidden widgets:sm:block">
+      <MenuButton />
+      <Link href="/" aria-label="zak.hub, go to Dashboard" className="shrink-0 xl:hidden widgets:xl:block">
         <Brand />
       </Link>
 

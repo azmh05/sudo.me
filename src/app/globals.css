@@ -252,6 +252,11 @@
     backdrop-filter: blur(20px);
   }
 }
+/* Widgets: the page background is see-through, so text "in the page colour" (on a dark ink chip,
+   like the dock's page names) uses the solid surface colour instead. */
+[data-ui="widgets"] .text-bg {
+  color: var(--surface);
+}
 /* Widgets: no side menu, the dock does the job. */
 [data-ui="widgets"] #app-topbar {
   max-width: 1240px;
