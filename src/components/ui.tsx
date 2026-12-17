@@ -48,16 +48,9 @@ export function StatCard({
   );
 }
 
-// A big money figure with the sen in small, faint type: RM 3,290.00
+// A big money figure, all in one size and colour: RM 3,290.00
 export function BigRM({ sen, className }: { sen: number; className?: string }) {
-  const text = formatRM(sen);
-  const dot = text.lastIndexOf(".");
-  return (
-    <span className={cn("tabular-nums", className)}>
-      {dot > 0 ? text.slice(0, dot) : text}
-      {dot > 0 && <small className="text-[0.6em] font-normal text-faint">{text.slice(dot)}</small>}
-    </span>
-  );
+  return <span className={cn("tabular-nums", className)}>{formatRM(sen)}</span>;
 }
 
 export function Progress({ value, className }: { value: number; className?: string }) {
