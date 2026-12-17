@@ -136,7 +136,7 @@ export function MusicLibrary({ favourites, playlists, canSearch }: { favourites:
       {view.kind === "album" && <AlbumView key={view.album.listId} album={view.album} ownLists={ownLists} onBack={() => setView({ kind: "tabs" })} onArtist={openArtist} />}
 
       {view.kind === "tabs" && tab === "home" && (
-        <Home canSearch={canSearch} onMood={runSearch} onAlbum={openAlbum} onArtist={openArtist} searching={searching} />
+        <Home canSearch={canSearch} onMood={runSearch} searching={searching} />
       )}
 
       {view.kind === "tabs" && tab === "results" && m.results && (
@@ -179,21 +179,17 @@ function Shelf({ title, action, children }: { title: React.ReactNode; action?: R
 function Home({
   canSearch,
   onMood,
-  onAlbum,
-  onArtist,
   searching,
 }: {
   canSearch: boolean;
   onMood: (q: string) => void;
-  onAlbum: (a: Album) => void;
-  onArtist: (name: string) => void;
   searching: boolean;
 }) {
   const m = useMusic();
   const [home, setHome] = useState<MusicHome | null>(homeCache);
   useEffect(() => {
     let live = true;
-    getMusicHome(canSearch)
+    getMusicHome()
       .then((h) => {
         homeCache = h;
         if (live) setHome(h);
@@ -205,7 +201,6 @@ function Home({
   }, [canSearch]);
 
   const picks = home?.quickPicks ?? [];
-  const because = home?.because ?? null;
 
   return (
     <div className="space-y-10">
@@ -248,35 +243,6 @@ function Home({
         )}
       </Shelf>
 
-      {because && because.tracks.length > 0 && (
-        <Shelf
-          title={
-            <>
-              <span className="mb-0.5 block text-[12px] font-normal text-muted">Because you played {tidySong(because.seed.title, because.seed.channel).song}</span>
-              More from{" "}
-              <button type="button" onClick={() => onArtist(because.artist)} className="hover:underline">
-                {because.artist}
-              </button>
-            </>
-          }
-        >
-          <CardRow>
-            {because.tracks.map((t, i) => (
-              <SongCard key={t.videoId} track={t} onPlay={() => m.playTracks(because.tracks, i, `More from ${because.artist}`)} />
-            ))}
-          </CardRow>
-        </Shelf>
-      )}
-
-      {because && because.albums.length > 0 && (
-        <Shelf title="Albums for you">
-          <CardRow>
-            {because.albums.map((a) => (
-              <AlbumCard key={a.listId} album={a} onOpen={() => onAlbum(a)} />
-            ))}
-          </CardRow>
-        </Shelf>
-      )}
     </div>
   );
 }
@@ -312,21 +278,6 @@ function PickRow({ track, onPlay }: { track: Track; onPlay: () => void }) {
         <span className={cn("block truncate text-[14px]", now && "text-accent")}>{song}</span>
         <span className="block truncate text-[12.5px] text-muted">{artist}</span>
       </span>
-    </button>
-  );
-}
-
-function SongCard({ track, onPlay }: { track: Track; onPlay: () => void }) {
-  const { song, artist } = tidySong(track.title, track.channel);
-  return (
-    <button type="button" onClick={onPlay} className="group text-left">
-      <Cover src={thumbOf(track.videoId)} className="aspect-square w-full">
-        <span className="absolute bottom-2 right-2 grid size-9 translate-y-1 place-items-center rounded-full bg-ink text-bg opacity-0 transition group-hover:translate-y-0 group-hover:opacity-100">
-          <Play className="size-4 translate-x-px" fill="currentColor" />
-        </span>
-      </Cover>
-      <span className="mt-2 block truncate text-[13.5px]">{song}</span>
-      <span className="block truncate text-[12.5px] text-muted">{artist}</span>
     </button>
   );
 }
