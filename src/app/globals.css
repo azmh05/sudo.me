@@ -227,8 +227,29 @@
     @apply @min-[560px]:grid-cols-[240px_minmax(0,1fr)] @min-[560px]:grid-rows-[minmax(0,1fr)] @min-[900px]:grid-cols-[280px_minmax(0,1fr)];
   }
 }
+/* A line of buttons that scrolls sideways (ScrollRow). The edges fade where there is more to see. */
+@utility scroll-row {
+  @apply flex overflow-x-auto overscroll-x-contain [scrollbar-width:none];
+  scroll-padding-inline: 44px;
+  --fade-l: 0px;
+  --fade-r: 0px;
+  &[data-left] {
+    --fade-l: 56px;
+  }
+  &[data-right] {
+    --fade-r: 56px;
+  }
+  &[data-left],
+  &[data-right] {
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade-l), #000 calc(100% - var(--fade-r)), transparent);
+  }
+}
+/* The views of a page: a row along the top in small windows, a column on the left in big ones. */
 @utility pane-side {
-  @apply flex min-w-0 gap-1.5 overflow-x-auto border-b border-line px-3.5 py-2.5 [scrollbar-width:none] @min-[560px]:col-span-full @min-[900px]:col-span-1 @min-[900px]:flex-col @min-[900px]:gap-0 @min-[900px]:overflow-y-auto @min-[900px]:border-b-0 @min-[900px]:border-r @min-[900px]:px-3 @min-[900px]:py-3.5;
+  @apply border-b border-line @min-[560px]:col-span-full @min-[900px]:col-span-1 @min-[900px]:flex @min-[900px]:min-h-0 @min-[900px]:flex-col @min-[900px]:border-b-0 @min-[900px]:border-r;
+}
+@utility pane-side-row {
+  @apply gap-1.5 px-3.5 py-2.5 @min-[900px]:min-h-0 @min-[900px]:flex-1 @min-[900px]:flex-col @min-[900px]:gap-0 @min-[900px]:overflow-y-auto @min-[900px]:px-3 @min-[900px]:py-3.5;
 }
 @utility pane-list {
   @apply flex min-h-0 min-w-0 flex-col border-line @min-[560px]:border-r;
