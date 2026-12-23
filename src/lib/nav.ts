@@ -65,7 +65,7 @@ export const SUB_PAGES: { href: string; label: string; parent: string }[] = [
   { href: "/planner/tasks", label: "Tasks", parent: "Planner" },
   { href: "/planner/calendar", label: "Calendar", parent: "Planner" },
   { href: "/planner/journal", label: "Journal", parent: "Planner" },
-  { href: "/settings", label: "Security & password", parent: "Settings" },
+  { href: "/settings/security", label: "Security & password", parent: "Settings" },
   { href: "/settings/appearance", label: "Appearance: layout, theme, lamp login", parent: "Settings" },
   { href: "/settings/notifications", label: "Notifications", parent: "Settings" },
   { href: "/settings/data", label: "Export & backups", parent: "Settings" },

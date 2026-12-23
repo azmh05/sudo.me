@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { findLyrics, getAlbumTracks, getQuickPicks, searchAlbums, searchYouTube, SearchError, youtubeSuggestions, type Lyrics } from "@/lib/music";
+import { findLyrics, getAlbumTracks, searchAlbums, searchYouTube, SearchError, youtubeSuggestions, type Lyrics } from "@/lib/music";
 import { parseListId, tidySong, VIDEO_ID, type Album, type Track } from "@/lib/music-types";
 import type { ActionResult } from "@/lib/types";
 
@@ -72,13 +72,6 @@ export async function openAlbum(listId: string): Promise<{ tracks?: Track[]; err
   } catch (e) {
     return { error: failed(e) };
   }
-}
-
-// The Music home page: Quick picks from what you play most.
-export type MusicHome = { quickPicks: Track[] };
-export async function getMusicHome(): Promise<MusicHome> {
-  await requireUser();
-  return { quickPicks: await getQuickPicks() };
 }
 
 // Remembers that a song was played (for Quick picks). Not shown in the activity log.

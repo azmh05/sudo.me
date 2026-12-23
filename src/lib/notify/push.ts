@@ -61,7 +61,7 @@ export async function notifyNewLogin(device: string) {
   if (prefs && !prefs.loginAlerts) return;
   const time = new Intl.DateTimeFormat("en-MY", { hour: "numeric", minute: "2-digit", hour12: true }).format(new Date());
   await sendToAll(
-    { title: "New sign-in to sudo.me", body: `${device} at ${time}. Not you? Change your password in Settings.`, url: "/settings", tag: "login" },
+    { title: "New sign-in to sudo.me", body: `${device} at ${time}. Not you? Change your password in Settings.`, url: "/settings/security", tag: "login" },
     { respectPrivacy: false },
   );
 }

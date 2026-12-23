@@ -107,7 +107,7 @@ export function Box({ children, className }: { children: React.ReactNode; classN
 
 /** Label on the left, value on the right. Hidden when there's no value. */
 export function Field({ label, children, action }: { label: string; children: React.ReactNode; action?: React.ReactNode }) {
-  if (children === null || children === undefined || children === "") return null;
+  if (children === null || children === undefined || children === false || children === "") return null;
   return (
     <div className="flex min-h-[50px] items-center gap-2 border-line py-[7px] pl-3.5 pr-2 [&+&]:border-t">
       <span className="w-[104px] shrink-0 text-[13px] text-muted">{label}</span>

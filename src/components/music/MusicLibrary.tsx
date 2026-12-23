@@ -1,31 +1,59 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, ChevronRight, Heart, Link2, ListMusic, ListPlus, Loader2, Play, Plus, Search, Shuffle, X } from "lucide-react";
-import { addToPlaylist, createPlaylist, deletePlaylist, getMusicHome, openAlbum, openArtist, removeFromPlaylist, searchMusic, type MusicHome } from "@/app/actions/music";
+import Link from "next/link";
+import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
+import {
+  ArrowLeft,
+  AudioLines,
+  ChevronRight,
+  Clock,
+  Cloud,
+  Disc3,
+  Guitar,
+  Heart,
+  HeartOff,
+  House,
+  Link2,
+  ListMusic,
+  ListPlus,
+  Loader2,
+  MicVocal,
+  Moon,
+  Music as MusicIcon,
+  Pause,
+  Play,
+  Plus,
+  Search,
+  Shuffle,
+  Target,
+  X,
+  Zap,
+} from "lucide-react";
+import { addToPlaylist, createPlaylist, deletePlaylist, getLyrics, openAlbum, openArtist, removeFromPlaylist, searchMusic } from "@/app/actions/music";
 import { ConfirmDelete, FormError, Modal } from "@/components/Modal";
 import { SubmitButton } from "@/components/SubmitButton";
 import { EmptyState } from "@/components/ui";
 import { formatDuration, thumbOf, tidySong, type Album, type PlaylistView, type Track } from "@/lib/music-types";
 import { cn } from "@/lib/utils";
+import { Actions, Box, MainButton, SoftButton, Tile } from "../panes/parts";
+import { PanesPage, Widget, WidgetRows, type PaneItem, type PaneView } from "../panes/PanesPage";
 import { useMusic } from "./MusicProvider";
 import { rememberSearch, SearchSuggest } from "./SearchSuggest";
 
-type Tab = "home" | "results" | "favourites" | "playlists";
-type View = { kind: "tabs" } | { kind: "artist"; name: string } | { kind: "album"; album: Album };
+type Over = { kind: "results" } | { kind: "artist"; name: string } | { kind: "album"; album: Album } | null;
 
-// Kept while you move between pages, so going back to Music shows the same things.
+// Kept while you move between pages, so going back to Music shows the same results.
 let lastAlbums: Album[] = [];
-let homeCache: MusicHome | null = null;
 
 const MOODS = [
-  { label: "Chill", q: "chill songs" },
-  { label: "Focus", q: "lofi focus music" },
-  { label: "Workout", q: "workout songs" },
-  { label: "Malay", q: "lagu melayu terbaru" },
-  { label: "Indie", q: "indie pop songs" },
-  { label: "Sleep", q: "sleep music calm" },
+  { label: "Chill", q: "chill songs", icon: Cloud, color: "#32ade6" },
+  { label: "Focus", q: "lofi focus music", icon: Target, color: "#ff9500" },
+  { label: "Workout", q: "workout songs", icon: Zap, color: "#ff3b30" },
+  { label: "Malay", q: "lagu melayu terbaru", icon: MusicIcon, color: "#34c759" },
+  { label: "Indie", q: "indie pop songs", icon: Guitar, color: "#af52de" },
+  { label: "Sleep", q: "sleep music calm", icon: Moon, color: "#5856d6" },
 ];
+const LIST_COLORS = ["#5856d6", "#ff9500", "#c2185b", "#2f3e5c", "#1f9d62"];
 
 const shuffled = <T,>(list: T[]) => {
   const a = [...list];
@@ -37,15 +65,16 @@ const shuffled = <T,>(list: T[]) => {
 };
 const squareThumb = (url: string | null) => url?.replace(/\/(hq|sd|maxres)default\.jpg/, "/mqdefault.jpg") ?? null;
 
-export function MusicLibrary({ favourites, playlists, canSearch }: { favourites: Track[]; playlists: PlaylistView[]; canSearch: boolean }) {
+export function MusicLibrary({ picks, recent, favourites, playlists, canSearch }: { picks: Track[]; recent: Track[]; favourites: Track[]; playlists: PlaylistView[]; canSearch: boolean }) {
   const m = useMusic();
-  const [tab, setTab] = useState<Tab>(m.results ? "results" : "home");
-  const [view, setView] = useState<View>({ kind: "tabs" });
+  const [over, setOver] = useState<Over>(null);
   const [albums, setAlbums] = useState<Album[]>(lastAlbums);
   const [q, setQ] = useState(m.query);
   const [error, setError] = useState<string | null>(null);
   const [searching, startSearch] = useTransition();
-  const [openList, setOpenList] = useState<number | null>(null);
+  const [adding, setAdding] = useState<"own" | "link" | null>(null);
+  const closeAdding = useCallback(() => setAdding(null), []);
+  const leave = useCallback(() => setOver(null), []);
   const ownLists = playlists.filter((p) => !p.ytListId);
 
   function runSearch(raw: string) {
@@ -60,8 +89,7 @@ export function MusicLibrary({ favourites, playlists, canSearch }: { favourites:
       lastAlbums = r.albums ?? [];
       setAlbums(lastAlbums);
       m.setResults(text, r.tracks ?? []);
-      setTab("results");
-      setView({ kind: "tabs" });
+      setOver({ kind: "results" });
     });
   }
 
@@ -70,97 +98,308 @@ export function MusicLibrary({ favourites, playlists, canSearch }: { favourites:
     (t, i, all) => all.findIndex((x) => x.videoId === t.videoId) === i,
   );
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "home", label: "Home" },
-    ...(m.results ? [{ id: "results" as Tab, label: "Search results" }] : []),
-    { id: "favourites", label: "Favourites" },
-    { id: "playlists", label: "Playlists" },
+  const openArtistPage = (name: string) => setOver({ kind: "artist", name });
+  const openAlbumPage = (album: Album) => setOver({ kind: "album", album });
+
+  // One list of songs per view, so each keeps its own order.
+  const songs = (view: string, source: string, tracks: Track[], playlistId?: number): PaneItem[] =>
+    tracks.map((t, i) => {
+      const { song, artist } = tidySong(t.title, t.channel);
+      const now = m.current?.videoId === t.videoId;
+      const play = () => (now ? m.toggle() : m.playTracks(tracks, i, source));
+      return {
+        id: `${view}:${t.videoId}`,
+        title: song,
+        sub: artist,
+        lead: <PlayCover track={t} onPlay={play} />,
+        right: now ? (
+          <AudioLines className="size-[18px] text-accent group-data-[on]:text-white" aria-label="Playing now" />
+        ) : (
+          <span className="text-[13px] tabular-nums text-muted group-data-[on]:text-white">{formatDuration(t.durationSec)}</span>
+        ),
+        views: [view],
+        detail: () => <SongDetail track={t} onPlay={play} ownLists={ownLists} playlistId={playlistId} onArtist={openArtistPage} />,
+      };
+    });
+
+  const items = [
+    ...songs("home", "Quick picks", picks),
+    ...songs("fav", "Favourites", favourites),
+    ...songs("recent", "Recently played", recent),
+    ...ownLists.flatMap((p) => songs(`p${p.id}`, p.name, p.tracks, p.id)),
   ];
+  const playRow = (tracks: Track[], source: string, extra?: React.ReactNode) =>
+    (tracks.length > 0 || extra) && (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {tracks.length > 0 && (
+          <>
+            <button type="button" onClick={() => m.playTracks(tracks, 0, source)} className={SMALL_BTN}><Play className="size-3.5" fill="currentColor" /> Play all</button>
+            <button type="button" onClick={() => m.playTracks(shuffled(tracks), 0, source)} className={SMALL_BTN}><Shuffle className="size-3.5" /> Shuffle</button>
+          </>
+        )}
+        {extra}
+      </div>
+    );
 
-  const list = playlists.find((p) => p.id === openList) ?? null;
-  const openArtist = (name: string) => setView({ kind: "artist", name });
-  const openAlbum = (album: Album) => setView({ kind: "album", album });
+  const listView = (p: PlaylistView, i: number): PaneView => ({
+    id: `p${p.id}`,
+    label: p.name,
+    icon: p.ytListId ? Link2 : ListMusic,
+    color: LIST_COLORS[i % LIST_COLORS.length],
+    count: p.ytListId ? "" : p.tracks.length,
+    ...(p.ytListId
+      ? { wide: <LinkedPlaylist list={p} /> }
+      : { above: playRow(p.tracks, p.name, <DeletePlaylist list={p} />), empty: "This playlist is empty. Search a song, then use “Add to playlist”." }),
+  });
 
-  return (
-    <div className="space-y-7">
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          runSearch(q);
-        }}
-        autoComplete="off"
-        className="flex max-w-[640px] gap-2.5"
-      >
-        <SearchSuggest
-          value={q}
-          onChange={setQ}
-          onSearch={runSearch}
-          onPlaySaved={(t) => m.playTracks([t], 0, "Your songs")}
-          saved={saved}
-          disabled={!canSearch}
-        />
-        <button type="submit" className="btn-primary" disabled={!canSearch || searching || !q.trim()}>
-          {searching ? <Loader2 className="size-4 animate-spin" /> : "Search"}
-        </button>
-      </form>
-      {error && <p className="-mt-4 text-[13.5px] text-negative">{error}</p>}
+  const notes = (
+    <>
+      {error && <p className="text-[13px] text-negative">{error}</p>}
       {!canSearch && (
-        <p className="-mt-4 text-[13.5px] text-muted">
+        <p className="text-[13px] text-muted">
           To search songs, add a free YouTube API key to your <code>.env</code> file (see README.md, &quot;Music: YouTube API key&quot;). Linked playlists still work without it.
         </p>
       )}
+    </>
+  );
 
-      <nav className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-        <div className="flex gap-[26px] border-b border-line">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => {
-                setTab(t.id);
-                setOpenList(null);
-                setView({ kind: "tabs" });
-              }}
-              className={cn(
-                "-mb-px whitespace-nowrap border-b-[1.5px] pb-[11px] text-[13.5px] transition-colors",
-                tab === t.id && view.kind === "tabs" ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink",
+  return (
+    <>
+      <PanesPage
+        title="Music"
+        status={
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              runSearch(q);
+            }}
+            autoComplete="off"
+            className="flex w-full min-w-0 max-w-[420px] flex-1 basis-[240px] gap-2"
+          >
+            <SearchSuggest
+              value={q}
+              onChange={setQ}
+              onSearch={runSearch}
+              onPlaySaved={(t) => m.playTracks([t], 0, "Your songs")}
+              saved={saved}
+              disabled={!canSearch}
+            />
+            {searching && <Loader2 className="size-5 shrink-0 animate-spin self-center text-muted" aria-label="Searching" />}
+          </form>
+        }
+        actions={
+          <>
+            <SoftButton onClick={() => setAdding("link")}><Link2 /> Paste link</SoftButton>
+            <MainButton onClick={() => setAdding("own")}><Plus /> New playlist</MainButton>
+          </>
+        }
+        view="home"
+        override={
+          over && (
+            <div className="space-y-6">
+              {error && <p className="text-[13px] text-negative">{error}</p>}
+              {over.kind === "artist" && <ArtistView key={over.name} name={over.name} ownLists={ownLists} onBack={m.results ? () => setOver({ kind: "results" }) : leave} onAlbum={openAlbumPage} />}
+              {over.kind === "album" && <AlbumView key={over.album.listId} album={over.album} ownLists={ownLists} onBack={m.results ? () => setOver({ kind: "results" }) : leave} onArtist={openArtistPage} />}
+              {over.kind === "results" && <Results query={m.query} tracks={m.results ?? []} albums={albums} ownLists={ownLists} onArtist={openArtistPage} onAlbum={openAlbumPage} onBack={leave} />}
+            </div>
+          )
+        }
+        onLeaveOverride={leave}
+        tiles={[
+          { id: "home", label: "Home", icon: House, color: "#fa2d48", above: <div className="space-y-2">{notes}{playRow(picks, "Quick picks")}</div>, empty: "Play a few songs and the ones you play most show up here." },
+          { id: "fav", label: "Favourites", icon: Heart, color: "#ff2d55", above: playRow(favourites, "Favourites"), empty: "No favourites yet. Search a song and click the heart to keep it here." },
+          { id: "recent", label: "Recent", icon: Clock, color: "#30b0c7", above: playRow(recent, "Recently played"), empty: "Songs you play are listed here." },
+          ...(m.results ? [{ id: "results", label: "Results", icon: Search, color: "#007aff", count: m.results.length, onSelect: () => setOver({ kind: "results" }) }] : []),
+        ]}
+        groups={[
+          { title: "Playlists", views: playlists.map(listView) },
+          { title: "Mood", views: canSearch ? MOODS.map((c) => ({ id: `mood-${c.label}`, label: c.label, icon: c.icon, color: c.color, count: "", onSelect: () => runSearch(c.q) })) : [] },
+        ]}
+        items={items}
+        widgets={
+          <>
+            <NowWidget first={recent[0] ?? picks[0]} />
+            <Widget wide icon={Heart} title="Favourites" color="var(--negative)">
+              <WidgetRows columns ids={favourites.slice(0, 4).map((t) => `fav:${t.videoId}`)} empty="Search a song and click the heart to keep it here." />
+            </Widget>
+            <Widget wide icon={ListMusic} title="Playlists" color="var(--violet)">
+              {playlists.length ? (
+                <div className="mt-4 grid grid-cols-4">
+                  {playlists.slice(0, 4).map((p, i) => (
+                    <Link key={p.id} href={`/music?view=p${p.id}`} scroll={false} onClick={leave} className="group flex min-w-0 flex-col items-center gap-2 px-1 text-[12.5px] font-medium">
+                      <span className="transition group-hover:scale-105"><Tile icon={p.ytListId ? Link2 : ListMusic} color={LIST_COLORS[i % LIST_COLORS.length]} size={60} /></span>
+                      <span className="w-full truncate text-center">{p.name}</span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-3.5 text-muted">Make your own playlist, or paste a playlist link from YouTube Music.</p>
               )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </nav>
+            </Widget>
+            <Widget wide icon={Clock} title="Recent" color="var(--teal)">
+              <WidgetRows columns ids={recent.slice(0, 4).map((t) => `recent:${t.videoId}`)} empty="Songs you play are listed here." />
+            </Widget>
+          </>
+        }
+      />
+      <Modal open={adding !== null} onClose={closeAdding} title={adding === "link" ? "Paste a playlist link" : "New playlist"}>
+        <NewPlaylistForm withLink={adding === "link"} onDone={closeAdding} />
+      </Modal>
+    </>
+  );
+}
 
-      {view.kind === "artist" && <ArtistView key={view.name} name={view.name} ownLists={ownLists} onBack={() => setView({ kind: "tabs" })} onAlbum={openAlbum} />}
-      {view.kind === "album" && <AlbumView key={view.album.listId} album={view.album} ownLists={ownLists} onBack={() => setView({ kind: "tabs" })} onArtist={openArtist} />}
+const SMALL_BTN = "btn h-[30px] bg-fill !px-2.5 text-[13px] widgets:rounded-full";
 
-      {view.kind === "tabs" && tab === "home" && (
-        <Home canSearch={canSearch} onMood={runSearch} searching={searching} />
-      )}
+// The picture in a song's row: click it to play straight away.
+function PlayCover({ track, onPlay }: { track: Track; onPlay: () => void }) {
+  const m = useMusic();
+  const now = m.current?.videoId === track.videoId;
+  return (
+    <button type="button" onClick={onPlay} aria-label={now && m.playing ? "Pause" : "Play"} className="relative block size-9 overflow-hidden rounded-[7px] bg-fill">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={thumbOf(track.videoId)} alt="" loading="lazy" className="size-full object-cover" />
+      <span className="absolute inset-0 grid place-items-center bg-black/40 text-white opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100">
+        {now && m.playing ? <Pause className="size-4" fill="currentColor" /> : <Play className="size-4" fill="currentColor" />}
+      </span>
+    </button>
+  );
+}
 
-      {view.kind === "tabs" && tab === "results" && m.results && (
-        <Results query={m.query} tracks={m.results} albums={albums} ownLists={ownLists} onArtist={openArtist} onAlbum={openAlbum} />
-      )}
-
-      {view.kind === "tabs" && tab === "favourites" && (
-        <TrackList
-          tracks={favourites}
-          source="Favourites"
-          ownLists={ownLists}
-          header={favourites.length > 1 ? <PlayAll onPlay={() => m.playTracks(favourites, 0, "Favourites")} count={favourites.length} /> : null}
-          empty={<EmptyState icon={Heart} title="No favourites yet" text="Search a song and tap the heart to keep it here." />}
-        />
-      )}
-
-      {view.kind === "tabs" &&
-        tab === "playlists" &&
-        (list ? (
-          <PlaylistDetail list={list} ownLists={ownLists} onBack={() => setOpenList(null)} />
+function SongDetail({ track, onPlay, ownLists, playlistId, onArtist }: { track: Track; onPlay: () => void; ownLists: PlaylistView[]; playlistId?: number; onArtist: (name: string) => void }) {
+  const m = useMusic();
+  const [lyrics, setLyrics] = useState(false);
+  const [busy, start] = useTransition();
+  const { song, artist } = tidySong(track.title, track.channel);
+  const now = m.current?.videoId === track.videoId;
+  const fav = m.favIds.has(track.videoId);
+  return (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`} alt="" className="mx-auto block aspect-square w-[220px] max-w-full rounded-[18px] bg-fill object-cover shadow-[0_18px_40px_rgb(0_0_0/0.22)]" />
+      <h2 className="mt-5 text-center text-[23px] font-bold leading-[1.2] tracking-[-0.025em]">{song}</h2>
+      <p className="mt-0.5 text-center text-muted">{artist}</p>
+      <div className="my-4 grid grid-cols-2 gap-2">
+        <MainButton onClick={onPlay}>{now && m.playing ? <><Pause /> Pause</> : <><Play /> Play</>}</MainButton>
+        <SoftButton onClick={() => setLyrics(!lyrics)} aria-expanded={lyrics}><MicVocal /> {lyrics ? "Hide lyrics" : "View lyrics"}</SoftButton>
+        <SoftButton onClick={() => m.toggleFavourite(track)}>{fav ? <><HeartOff /> Remove favourite</> : <><Heart /> Add favourite</>}</SoftButton>
+        {playlistId ? (
+          <SoftButton disabled={busy} onClick={() => start(async () => void (await removeFromPlaylist(playlistId, track.videoId)))}><X /> Remove from list</SoftButton>
         ) : (
-          <Playlists playlists={playlists} onOpen={setOpenList} />
-        ))}
+          <PlaylistMenu track={track} ownLists={ownLists} />
+        )}
+      </div>
+      {lyrics && <LyricsBox song={song} artist={artist} durationSec={track.durationSec} />}
+      <Box>
+        <button type="button" onClick={() => onArtist(artist)} className="flex min-h-[50px] w-full items-center gap-2.5 px-3.5 text-left font-medium text-accent hover:bg-fill">
+          <Disc3 className="size-[18px]" strokeWidth={1.9} /> Songs and albums by {artist}
+        </button>
+      </Box>
+    </>
+  );
+}
+
+function LyricsBox({ song, artist, durationSec }: { song: string; artist: string; durationSec: number | null }) {
+  const [text, setText] = useState<string | null>();
+  useEffect(() => {
+    let live = true;
+    getLyrics(song, artist, durationSec)
+      .catch(() => null)
+      .then((l) => live && setText(l?.plain ?? l?.synced?.map((x) => x.line).join("\n") ?? null));
+    return () => {
+      live = false;
+    };
+  }, [song, artist, durationSec]);
+  return (
+    <Box>
+      <p className={cn("whitespace-pre-line px-[18px] py-4 leading-relaxed", !text && "text-muted")}>
+        {text === undefined ? "Looking for the lyrics…" : text ?? "No lyrics for this song yet."}
+      </p>
+      {text && <p className="px-[18px] pb-3 text-[11.5px] text-faint">Lyrics from LRCLIB</p>}
+    </Box>
+  );
+}
+
+function PlaylistMenu({ track, ownLists }: { track: Track; ownLists: PlaylistView[] }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, start] = useTransition();
+  if (!ownLists.length) return <SoftButton disabled title="Make a playlist first"><ListPlus /> Add to playlist</SoftButton>;
+  return (
+    <label className="relative flex h-[34px] items-center justify-center gap-[7px] rounded-[9px] bg-fill px-3.5 text-[13.5px] font-medium focus-within:ring-2 focus-within:ring-accent widgets:rounded-full">
+      {busy ? <Loader2 className="size-4 animate-spin" /> : <ListPlus className="size-4" />}
+      <span className="truncate">{msg ?? "Add to playlist"}</span>
+      <select
+        value=""
+        aria-label="Add to playlist"
+        disabled={busy}
+        onChange={(e) => {
+          const id = Number(e.target.value);
+          start(async () => {
+            const r = await addToPlaylist(id, track);
+            setMsg(r?.error ?? r?.message ?? null);
+            window.setTimeout(() => setMsg(null), 3000);
+          });
+        }}
+        className="absolute inset-0 cursor-pointer opacity-0"
+      >
+        <option value="" disabled>Pick a playlist</option>
+        {ownLists.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function DeletePlaylist({ list }: { list: PlaylistView }) {
+  const [deleting, start] = useTransition();
+  return <span className="ml-auto [&_button]:!h-[30px] [&_button]:!text-[13px]"><ConfirmDelete label="Delete" pending={deleting} onConfirm={() => start(async () => void (await deletePlaylist(list.id)))} /></span>;
+}
+
+function LinkedPlaylist({ list }: { list: PlaylistView }) {
+  const m = useMusic();
+  return (
+    <div className="mx-auto max-w-[560px] py-6 text-center">
+      <span className="inline-block"><Tile icon={ListMusic} color="#ff3b30" size={96} /></span>
+      <h2 className="mt-4 text-[23px] font-bold tracking-[-0.025em]">{list.name}</h2>
+      <p className="mx-auto mt-1 max-w-sm text-muted">This playlist plays straight from YouTube. To change its songs, edit it in YouTube Music.</p>
+      <Actions>
+        <MainButton onClick={() => m.playList(list.ytListId!, list.name)}><Play /> Play</MainButton>
+      </Actions>
+      <DeletePlaylist list={list} />
     </div>
+  );
+}
+
+function NowWidget({ first }: { first?: Track }) {
+  const m = useMusic();
+  const cur = m.current?.videoId ? m.current : first;
+  const live = !!m.current?.videoId;
+  if (!cur) {
+    return (
+      <Widget wide icon={MusicIcon} title="Nothing playing" color="var(--negative)">
+        <p className="mt-3.5 text-muted">Search a song or artist above to start.</p>
+      </Widget>
+    );
+  }
+  const { song, artist } = tidySong(cur.title, cur.channel);
+  return (
+    <Widget wide className="!text-white" style={{ background: "radial-gradient(circle at 75% 15%,#ff9f0a,#fa2d48 60%)" }}>
+      <div className="flex h-full items-center gap-5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={`https://i.ytimg.com/vi/${cur.videoId}/hqdefault.jpg`} alt="" className="size-[124px] shrink-0 rounded-2xl bg-white/20 object-cover" />
+        <div className="min-w-0">
+          <p className="text-[12.5px] font-medium">{live ? (m.playing ? "Playing" : "Paused") : "Last played"}</p>
+          <p className="mt-0.5 truncate text-[21px] font-bold tracking-[-0.02em]">{song}</p>
+          <p className="truncate">{artist}</p>
+          <button
+            type="button"
+            onClick={() => (live ? m.setExpanded(true) : m.playTracks([first!], 0, "Recently played"))}
+            className="mt-2.5 h-[34px] rounded-full bg-white px-3.5 text-[13.5px] font-medium text-[#1d1d1f]"
+          >
+            {live ? "Open song" : "Play again"}
+          </button>
+        </div>
+      </div>
+    </Widget>
   );
 }
 
@@ -168,82 +407,11 @@ function Shelf({ title, action, children }: { title: React.ReactNode; action?: R
   return (
     <section className="anim-up">
       <div className="mb-3.5 flex items-baseline justify-between gap-4">
-        <h2 className="text-[16px] font-medium tracking-[-0.01em]">{title}</h2>
+        <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{title}</h2>
         {action}
       </div>
       {children}
     </section>
-  );
-}
-
-function Home({
-  canSearch,
-  onMood,
-  searching,
-}: {
-  canSearch: boolean;
-  onMood: (q: string) => void;
-  searching: boolean;
-}) {
-  const m = useMusic();
-  const [home, setHome] = useState<MusicHome | null>(homeCache);
-  useEffect(() => {
-    let live = true;
-    getMusicHome()
-      .then((h) => {
-        homeCache = h;
-        if (live) setHome(h);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [canSearch]);
-
-  const picks = home?.quickPicks ?? [];
-
-  return (
-    <div className="space-y-10">
-      {canSearch && (
-        <div className="flex flex-wrap gap-2">
-          {MOODS.map((c) => (
-            <button
-              key={c.label}
-              type="button"
-              disabled={searching}
-              onClick={() => onMood(c.q)}
-              className="h-8 rounded-full bg-subtle px-3.5 text-[13px] text-muted transition-colors hover:bg-sand hover:text-ink disabled:opacity-50"
-            >
-              {c.label}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <Shelf
-        title="Quick picks"
-        action={
-          picks.length > 1 && (
-            <button type="button" onClick={() => m.playTracks(picks, 0, "Quick picks")} className="text-[13px] text-muted hover:text-ink">
-              Play all
-            </button>
-          )
-        }
-      >
-        {home === null ? (
-          <p className="text-[13.5px] text-muted">Loading…</p>
-        ) : picks.length === 0 ? (
-          <p className="text-[13.5px] text-muted">Play a few songs and the ones you play most will show up here.</p>
-        ) : (
-          <div className="grid gap-x-8 gap-y-1 @2xl:grid-cols-2 @5xl:grid-cols-3">
-            {picks.map((t, i) => (
-              <PickRow key={t.videoId} track={t} onPlay={() => m.playTracks(picks, i, "Quick picks")} />
-            ))}
-          </div>
-        )}
-      </Shelf>
-
-    </div>
   );
 }
 
@@ -260,25 +428,6 @@ function Cover({ src, className, children }: { src: string | null; className?: s
       )}
       {children}
     </span>
-  );
-}
-
-function PickRow({ track, onPlay }: { track: Track; onPlay: () => void }) {
-  const m = useMusic();
-  const now = m.current?.videoId === track.videoId;
-  const { song, artist } = tidySong(track.title, track.channel);
-  return (
-    <button type="button" onClick={onPlay} className="group flex min-w-0 items-center gap-3 rounded-lg py-1.5 text-left">
-      <Cover src={thumbOf(track.videoId)} className="size-12 shrink-0">
-        <span className={cn("absolute inset-0 grid place-items-center bg-black/35 text-white transition-opacity", now ? "opacity-100" : "opacity-0 group-hover:opacity-100")}>
-          <Play className="size-4" fill="currentColor" />
-        </span>
-      </Cover>
-      <span className="min-w-0">
-        <span className={cn("block truncate text-[14px]", now && "text-accent")}>{song}</span>
-        <span className="block truncate text-[12.5px] text-muted">{artist}</span>
-      </span>
-    </button>
   );
 }
 
@@ -311,6 +460,7 @@ function Results({
   ownLists,
   onArtist,
   onAlbum,
+  onBack,
 }: {
   query: string;
   tracks: Track[];
@@ -318,12 +468,17 @@ function Results({
   ownLists: PlaylistView[];
   onArtist: (name: string) => void;
   onAlbum: (a: Album) => void;
+  onBack: () => void;
 }) {
   const m = useMusic();
   const artist = topArtist(query, tracks, albums);
   if (!tracks.length && !albums.length) return <EmptyState icon={Search} title="No songs found" text="Try other words, like the artist and song name." />;
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center gap-3">
+        <BackButton onBack={onBack} />
+        <h2 className="text-[20px] font-bold tracking-[-0.02em]">Results for “{query}”</h2>
+      </div>
       {artist && (
         <Shelf title="Top result">
           <button type="button" onClick={() => onArtist(artist)} className="group flex w-full max-w-[460px] items-center gap-4 rounded-xl border border-line p-4 text-left transition-colors hover:bg-subtle">
@@ -457,51 +612,33 @@ function AlbumView({ album, ownLists, onBack, onArtist }: { album: Album; ownLis
   );
 }
 
-function PlayAll({ onPlay, count, label = "Play all" }: { onPlay: () => void; count: number; label?: string }) {
-  return (
-    <div className="flex items-center justify-between pb-2">
-      <p className="text-[13px] text-muted">
-        {count} song{count === 1 ? "" : "s"}
-      </p>
-      <button type="button" onClick={onPlay} className="btn-ghost h-9 px-3 text-[14px]">
-        <Play className="size-4" strokeWidth={1.75} /> {label}
-      </button>
-    </div>
-  );
-}
-
 function TrackList({
   tracks,
   ownLists,
-  header,
   empty,
-  playlistId,
   source,
   numbered,
 }: {
   tracks: Track[];
   source?: string;
   ownLists: PlaylistView[];
-  header?: React.ReactNode;
   empty: React.ReactNode;
-  playlistId?: number;
   numbered?: boolean;
 }) {
   const m = useMusic();
   if (!tracks.length) return empty ? <div className="card">{empty}</div> : null;
   return (
     <div>
-      {header}
       <ul className="border-t border-line">
         {tracks.map((t, i) => (
-          <TrackRow key={t.videoId} track={t} number={numbered ? i + 1 : undefined} onPlay={() => m.playTracks(tracks, i, source)} ownLists={ownLists} playlistId={playlistId} />
+          <TrackRow key={t.videoId} track={t} number={numbered ? i + 1 : undefined} onPlay={() => m.playTracks(tracks, i, source)} ownLists={ownLists} />
         ))}
       </ul>
     </div>
   );
 }
 
-function TrackRow({ track, onPlay, ownLists, playlistId, number }: { track: Track; onPlay: () => void; ownLists: PlaylistView[]; playlistId?: number; number?: number }) {
+function TrackRow({ track, onPlay, ownLists, number }: { track: Track; onPlay: () => void; ownLists: PlaylistView[]; number?: number }) {
   const m = useMusic();
   const now = m.current?.videoId === track.videoId;
   const fav = m.favIds.has(track.videoId);
@@ -542,18 +679,7 @@ function TrackRow({ track, onPlay, ownLists, playlistId, number }: { track: Trac
       >
         <Heart className="size-4" strokeWidth={1.75} fill={fav ? "currentColor" : "none"} />
       </button>
-      {playlistId ? (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => start(async () => void (await removeFromPlaylist(playlistId, track.videoId)))}
-          className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-ink"
-          title="Remove from this playlist"
-        >
-          <X className="size-4" strokeWidth={1.75} />
-        </button>
-      ) : (
-        ownLists.length > 0 && (
+      {ownLists.length > 0 && (
           <details ref={menu} className="relative shrink-0">
             <summary
               className="grid size-9 cursor-pointer list-none place-items-center rounded-full text-muted transition-colors hover:bg-subtle hover:text-ink [&::-webkit-details-marker]:hidden"
@@ -570,64 +696,8 @@ function TrackRow({ track, onPlay, ownLists, playlistId, number }: { track: Trac
               ))}
             </div>
           </details>
-        )
       )}
     </li>
-  );
-}
-
-function Playlists({ playlists, onOpen }: { playlists: PlaylistView[]; onOpen: (id: number) => void }) {
-  const m = useMusic();
-  const [adding, setAdding] = useState<"own" | "link" | null>(null);
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => setAdding("own")} className="btn-ghost h-10 border border-line px-3.5 text-[14px]">
-          <Plus className="size-4" strokeWidth={1.75} /> New playlist
-        </button>
-        <button type="button" onClick={() => setAdding("link")} className="btn-ghost h-10 border border-line px-3.5 text-[14px]">
-          <Link2 className="size-4" strokeWidth={1.75} /> Paste YouTube Music link
-        </button>
-      </div>
-
-      {playlists.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={ListMusic} title="No playlists yet" text="Make your own playlist, or paste a playlist link from YouTube Music." />
-        </div>
-      ) : (
-        <div className="grid gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">
-          {playlists.map((p) => (
-            <div key={p.id} className="card card-hover flex items-center gap-3 p-4">
-              <button type="button" onClick={() => onOpen(p.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-subtle">
-                  {p.ytListId ? <Link2 className="size-5 text-muted" strokeWidth={1.75} /> : <ListMusic className="size-5 text-muted" strokeWidth={1.75} />}
-                </span>
-                <span className="min-w-0">
-                  <span className="block truncate text-[15px] font-medium">{p.name}</span>
-                  <span className="block text-[12.5px] text-muted">
-                    {p.ytListId ? "From YouTube" : `${p.tracks.length} song${p.tracks.length === 1 ? "" : "s"}`}
-                  </span>
-                </span>
-              </button>
-              <button
-                type="button"
-                disabled={!p.ytListId && p.tracks.length === 0}
-                onClick={() => (p.ytListId ? m.playList(p.ytListId, p.name) : m.playTracks(p.tracks, 0, p.name))}
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-ink transition hover:opacity-90 disabled:opacity-40"
-                title="Play"
-              >
-                <Play className="size-4 translate-x-px" fill="currentColor" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <Modal open={adding !== null} onClose={() => setAdding(null)} title={adding === "link" ? "Paste a playlist link" : "New playlist"}>
-        <NewPlaylistForm withLink={adding === "link"} onDone={() => setAdding(null)} />
-      </Modal>
-    </div>
   );
 }
 
@@ -659,51 +729,5 @@ function NewPlaylistForm({ withLink, onDone }: { withLink: boolean; onDone: () =
       <FormError message={state?.error} />
       <SubmitButton>{withLink ? "Add playlist" : "Create playlist"}</SubmitButton>
     </form>
-  );
-}
-
-function PlaylistDetail({ list, ownLists, onBack }: { list: PlaylistView; ownLists: PlaylistView[]; onBack: () => void }) {
-  const m = useMusic();
-  const [deleting, start] = useTransition();
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <button type="button" onClick={onBack} className="btn-ghost h-9 px-2" title="Back to playlists">
-            <ArrowLeft className="size-4" strokeWidth={1.75} />
-          </button>
-          <h2 className="title-section truncate">{list.name}</h2>
-        </div>
-        <ConfirmDelete
-          label="Delete playlist"
-          pending={deleting}
-          onConfirm={() =>
-            start(async () => {
-              await deletePlaylist(list.id);
-              onBack();
-            })
-          }
-        />
-      </div>
-
-      {list.ytListId ? (
-        <div className="card flex flex-wrap items-center justify-between gap-4 p-5">
-          <p className="max-w-md text-[14px] text-muted">This playlist plays straight from YouTube. To change its songs, edit it in YouTube Music.</p>
-          <button type="button" onClick={() => m.playList(list.ytListId!, list.name)} className="btn-primary">
-            <Play className="size-4" fill="currentColor" /> Play
-          </button>
-        </div>
-      ) : (
-        <TrackList
-          tracks={list.tracks}
-          source={list.name}
-          ownLists={ownLists}
-          playlistId={list.id}
-          header={list.tracks.length > 0 ? <PlayAll onPlay={() => m.playTracks(list.tracks, 0, list.name)} count={list.tracks.length} /> : null}
-          empty={<EmptyState icon={ListMusic} title="This playlist is empty" text="Search a song, then tap the add-to-playlist button next to it." />}
-        />
-      )}
-    </div>
   );
 }

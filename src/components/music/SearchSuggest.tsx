@@ -127,8 +127,8 @@ export function SearchSuggest({
   let n = -1;
 
   return (
-    <div ref={boxRef} className="relative flex-1">
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" strokeWidth={1.75} />
+    <div ref={boxRef} className="relative min-w-0 flex-1">
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" strokeWidth={1.75} />
       <input
         value={value}
         onChange={(e) => {
@@ -137,9 +137,9 @@ export function SearchSuggest({
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder={disabled ? "Search is off: add your YouTube API key first" : "Search a song or artist"}
+        placeholder={disabled ? "Search is off (no YouTube key)" : "Songs, albums, artists"}
         disabled={disabled}
-        className="input pl-10"
+        className="h-[34px] w-full rounded-[9px] bg-fill pl-9 pr-3 text-[14px] outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent widgets:rounded-full"
         autoComplete="off"
         spellCheck={false}
         maxLength={100}

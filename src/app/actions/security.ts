@@ -31,7 +31,7 @@ export async function changePassword(_prev: ActionResult, fd: FormData): Promise
   await rawDb.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(next, 12) } });
   await rotateSessions(user.id);
   await rawDb.activityLog.create({ data: { action: "Changed", entity: "Security", label: "Password changed · other devices signed out" } });
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return { ok: true, message: "Password changed. Other devices have been signed out." };
 }
 
@@ -39,7 +39,7 @@ export async function signOutOtherDevices(): Promise<ActionResult> {
   const user = await requireUser();
   await rotateSessions(user.id);
   await rawDb.activityLog.create({ data: { action: "Changed", entity: "Security", label: "Signed out all other devices" } });
-  revalidatePath("/settings");
+  revalidatePath("/settings", "layout");
   return { ok: true, message: "All other devices have been signed out." };
 }
 
