@@ -384,7 +384,7 @@ function OpenVault({ view, layout, refresh, onLocked, patch, handle, flash, onEd
               {pinned.length ? (
                 <div className="v-pins">
                   {pinned.slice(0, 5).map((i) => (
-                    <button key={i.id} type="button" onClick={() => openItem(i.id)}><Tile name={i.name} kind={i.kind} size={60} /><span>{i.name}</span></button>
+                    <button key={i.id} type="button" onClick={() => openItem(i.id)}><Tile item={i} size={60} /><span>{i.name}</span></button>
                   ))}
                 </div>
               ) : <p className="m-auto text-center text-muted">Open an item and tap its star to pin it here.</p>}
@@ -520,7 +520,7 @@ function DeletedRow({ row, tools }: { row: VaultDeletedRow; tools: VaultTools })
   };
   return (
     <div className="v-f">
-      <Tile name={row.name} kind={row.kind} size={34} />
+      <Tile item={row} size={34} />
       <span className="val"><span className="block truncate font-medium">{row.name}</span><span className="block text-[12.5px] text-muted">{sure ? "This can't be undone." : `${left} day${left === 1 ? "" : "s"} left`}</span></span>
       {sure ? (
         <>

@@ -6,8 +6,9 @@ import { addVaultCategory, changeVaultPasswordAction, saveVaultItem, type VaultA
 import { FormError } from "@/components/Modal";
 import type { VaultKind } from "@/lib/vault-items";
 import { isPasswordField, makePassword, MAX_LENGTH, MIN_LENGTH, strength, type MakeOptions } from "@/lib/vault-password";
+import { isPicture, LETTER } from "@/lib/vault-logos";
 import { cn } from "@/lib/utils";
-import { ICONS, KINDS, kindOf, Meter, Secret, StrengthLabel } from "./parts";
+import { autoLogo, ICONS, KINDS, kindOf, Meter, Secret, StrengthLabel, Tile, type TileItem } from "./parts";
 import { copiedMessage, copySecret } from "./VaultDetail";
 import type { VaultTools } from "./VaultManager";
 
@@ -71,6 +72,9 @@ export function ItemForm({
     const weak = item.accounts.flatMap((a, x) => a.fields.map((f, i) => ({ f, key: accounts[x].fields[i].key }))).filter((x) => x.f.strength !== null);
     return (weak.find((x) => x.f.strength === 1) ?? weak[0])?.key ?? null;
   });
+  const [name, setName] = useState(item?.name ?? "");
+  const [website, setWebsite] = useState(item?.website ?? "");
+  const [logo, setLogo] = useState(item?.logo);
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
 
@@ -101,9 +105,10 @@ export function ItemForm({
             id: item?.id,
             kind,
             categoryId,
-            name: String(fd.get("name") ?? ""),
-            website: kind === "login" ? String(fd.get("website") ?? "") : (item?.website ?? ""),
+            name,
+            website: kind === "login" ? website : (item?.website ?? ""),
             note: String(fd.get("note") ?? ""),
+            logo,
             accounts: accounts.map(
               (acc): VaultAccountInput => ({
                 label: acc.label,
@@ -141,7 +146,7 @@ export function ItemForm({
         <div className="v-box">
           <label className="v-f">
             <span className="l">Name</span>
-            <input name="name" type="text" required maxLength={100} defaultValue={item?.name} placeholder={NAME_HINT[kind]} autoFocus={!item} />
+            <input name="name" type="text" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder={NAME_HINT[kind]} autoFocus={!item} />
           </label>
           <label className="v-f">
             <span className="l">Category</span>
@@ -159,9 +164,10 @@ export function ItemForm({
           {kind === "login" && (
             <label className="v-f">
               <span className="l">Website</span>
-              <input name="website" type="text" inputMode="url" maxLength={300} defaultValue={item?.website} placeholder="Optional" />
+              <input name="website" type="text" inputMode="url" maxLength={300} value={website} onChange={(e) => setWebsite(e.target.value)} placeholder="Optional" />
             </label>
           )}
+          <LogoRow item={{ name, kind, website: kind === "login" ? website : item?.website, logo, accounts }} onChange={setLogo} onError={setError} />
         </div>
 
         {accounts.map((acc, a) => (
@@ -196,6 +202,66 @@ export function ItemForm({
         </div>
       </div>
     </form>
+  );
+}
+
+// Shrinks a picture to a small square, so the vault stays quick to open.
+async function smallPicture(file: File) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const size = 160;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const c = canvas.getContext("2d")!;
+    c.fillStyle = "#fff"; // behind see-through logos
+    c.fillRect(0, 0, size, size);
+    const scale = size / Math.max(img.naturalWidth || size, img.naturalHeight || size);
+    const w = (img.naturalWidth || size) * scale;
+    const h = (img.naturalHeight || size) * scale;
+    c.imageSmoothingQuality = "high";
+    c.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+    return canvas.toDataURL("image/webp", 0.9);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// The item's logo: found by its name, a picture of your own, or just the letter.
+function LogoRow({ item, onChange, onError }: { item: TileItem; onChange: (logo?: string) => void; onError: (m?: string) => void }) {
+  const auto = autoLogo(item);
+  const letter = item.kind === "login" ? "letter" : "icon";
+  const own = isPicture(item.logo);
+  return (
+    <div className="v-f">
+      <span className="l">Logo</span>
+      <Tile item={item} size={32} />
+      <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{own ? "Your picture" : item.logo ? `Plain ${letter}` : auto ? auto.name : "None found"}</span>
+      {(own || item.logo) && <button type="button" onClick={() => onChange(undefined)} className="shrink-0 text-[13px] text-accent">{auto ? `Use ${auto.name}` : "Remove"}</button>}
+      {!item.logo && auto && <button type="button" onClick={() => onChange(LETTER)} className="shrink-0 text-[13px] text-accent">Use {letter}</button>}
+      <label className="relative mr-1.5 shrink-0 cursor-pointer text-[13px] text-accent has-focus-visible:underline">
+        Upload
+        <input
+          type="file"
+          accept="image/*"
+          className="sr-only"
+          onChange={async (e) => {
+            const input = e.currentTarget;
+            const file = input.files?.[0];
+            if (!file) return;
+            try {
+              onChange(await smallPicture(file));
+              onError(undefined);
+            } catch {
+              onError("That picture can't be opened. Try a PNG or JPG.");
+            }
+            input.value = "";
+          }}
+        />
+      </label>
+    </div>
   );
 }
 
