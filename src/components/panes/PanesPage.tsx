@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { ChevronLeft, Search, type LucideIcon } from "lucide-react";
+import { ScrollRow } from "../ScrollRow";
 import { cn } from "@/lib/utils";
 import { useLayoutMode } from "../LayoutMode";
 import { SoftButton, Tile } from "./parts";
@@ -223,9 +224,9 @@ export function PanesPage(p: Props) {
       <OpenItem.Provider value={{ open, items: p.items }}>
         {header}
         {!term && !p.override && <div className="widget-grid text-[14px] leading-[1.4]">{p.widgets}</div>}
-        <div className="mb-3 mt-6 flex items-start gap-3">
+        <div className="mb-3 mt-6 flex items-center gap-3">
           {chips.length > 1 && (
-            <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+            <ScrollRow className="-mx-1 -my-2.5 flex-1" rowClassName="gap-2 px-1 py-2.5">
               {chips.map((v) =>
                 viewLink(
                   v,
@@ -234,7 +235,7 @@ export function PanesPage(p: Props) {
                   { "--c": v.color } as React.CSSProperties,
                 ),
               )}
-            </div>
+            </ScrollRow>
           )}
           {searchBox && <div className="hidden w-[210px] shrink-0 @min-[700px]:block">{searchBox}</div>}
         </div>
@@ -264,7 +265,7 @@ export function PanesPage(p: Props) {
           className="panes min-h-0 flex-1"
         >
           {!p.twoPanes && (
-            <nav aria-label={`${p.title} views`} className="pane-side">
+            <ScrollRow label={`${p.title} views`} className="pane-side" rowClassName="pane-side-row">
               {p.side && <div className="hidden @min-[900px]:block">{p.side}</div>}
               <div className="contents @min-[900px]:mb-3 @min-[900px]:grid @min-[900px]:grid-cols-2 @min-[900px]:gap-2">
                 {p.tiles.map((v) =>
@@ -301,7 +302,7 @@ export function PanesPage(p: Props) {
                 </div>
               ))}
               {p.foot && <div className="hidden pt-3 @min-[900px]:mt-auto @min-[900px]:block">{p.foot}</div>}
-            </nav>
+            </ScrollRow>
           )}
 
           {wide ? (

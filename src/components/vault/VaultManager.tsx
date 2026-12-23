@@ -20,6 +20,7 @@ import {
 import { FormError, Modal } from "@/components/Modal";
 import { daysLeft, KEEP_DELETED_DAYS } from "@/lib/vault-items";
 import { makePassword, strength } from "@/lib/vault-password";
+import { ScrollRow } from "@/components/ScrollRow";
 import { cn } from "@/lib/utils";
 import { BankCard, iconOf, ItemButton, Meter, Ring, Secret, Sheet, subtitle, Tile, timeAgo, useLayout, WifiQr } from "./parts";
 import { copiedMessage, copySecret, VaultDetail } from "./VaultDetail";
@@ -291,7 +292,7 @@ function OpenVault({ view, layout, refresh, onLocked, patch }: { view: Open; lay
 
       {layout === "mac" ? (
         <div className={cn("v-panes", picked && "picked")}>
-          <nav aria-label="Vault sections" className="v-p1">
+          <ScrollRow label="Vault sections" className="v-p1" rowClassName="v-p1-row">
             <div className="v-tiles">
               {(
                 [
@@ -317,7 +318,7 @@ function OpenVault({ view, layout, refresh, onLocked, patch }: { view: Open; lay
             {emptyCat && <button type="button" onClick={() => void removeCat()} className="v-cat quiet"><Trash2 /> Delete this category</button>}
             <button type="button" onClick={() => setSheet({ type: "deleted" })} className="v-cat quiet last"><Trash2 /> Recently deleted {deleted.length > 0 && <em>{deleted.length}</em>}</button>
             <button type="button" onClick={() => setChangePw(true)} className="v-cat quiet"><KeyRound /> Vault password</button>
-          </nav>
+          </ScrollRow>
           <div className="v-p2">
             {search}
             <div className="v-scroll">{list}</div>
@@ -381,12 +382,12 @@ function OpenVault({ view, layout, refresh, onLocked, patch }: { view: Open; lay
           </div>
 
           <div className="mt-6">{search}</div>
-          <div className="v-chips !mt-1">
+          <ScrollRow className="v-chips" rowClassName="v-chips-row">
             <button type="button" aria-pressed={cat === null} onClick={() => pickCat(null)} className={cat === null ? "on" : ""}><KeyRound /> All {items.length}</button>
             {catButtons("")}
             <button type="button" onClick={() => setNewCat(true)}><Plus /> New category</button>
             {emptyCat && <button type="button" onClick={() => void removeCat()}><Trash2 /> Delete this category</button>}
-          </div>
+          </ScrollRow>
           <div className="v-c">{shown.length ? <div className="v-all -mx-[18px] -my-4">{list}</div> : list}</div>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={() => setSheet({ type: "deleted" })} className="v-btn"><Trash2 /> Recently deleted{deleted.length > 0 && ` (${deleted.length})`}</button>
