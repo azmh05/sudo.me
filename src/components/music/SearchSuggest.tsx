@@ -108,6 +108,7 @@ export function SearchSuggest({
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key === "Escape") return setOpen(false);
+    if (e.key === "Enter" && active < 0) return setOpen(false); // the form does the search
     if (!items.length) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();

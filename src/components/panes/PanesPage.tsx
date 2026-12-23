@@ -142,6 +142,12 @@ export function PanesPage(p: Props) {
     window.history.replaceState(window.history.state, "", url.pathname + url.search);
   }, []);
 
+  // A page opened from inside the pop-up (like an artist) takes its place.
+  const overridden = !!p.override;
+  useEffect(() => {
+    if (overridden) closeSheet();
+  }, [overridden, closeSheet]);
+
   const open = useCallback((id: string) => {
     setPicked(id);
     setSheet(id);
@@ -304,7 +310,7 @@ export function PanesPage(p: Props) {
             <>
               <div className={cn("pane-list", showDetail && "@max-[559px]:hidden")}>
                 {searchBox && <div className="px-3 pb-2 pt-3.5">{searchBox}</div>}
-                {view?.above && !term && <div className="px-3 pb-2">{view.above}</div>}
+                {view?.above && !term && <div className={cn("px-3 pb-2", !searchBox && "pt-3.5")}>{view.above}</div>}
                 <div className="pane-scroll flex-1 px-2 pb-3">
                   {rows(true)}
                   {view?.below && !term && <div className="px-2 pt-3">{view.below}</div>}
