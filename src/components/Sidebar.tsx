@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Menu, X } from "lucide-react";
 import { NAV_GROUPS, SETTINGS_ITEM, isActive, type NavItem } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -78,7 +79,9 @@ function SidebarBody({ onClose }: { onClose?: () => void }) {
 export function MenuButton() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
+  useEffect(() => setMounted(true), []);
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -98,20 +101,25 @@ export function MenuButton() {
       >
         <Menu className="size-5" strokeWidth={1.8} />
       </button>
-      <div
-        className={cn("fixed inset-0 z-[60] transition-opacity duration-200 xl:hidden", open ? "opacity-100" : "pointer-events-none opacity-0")}
-        aria-hidden={!open}
-      >
-        <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
-        <aside
-          className={cn(
-            "pop absolute bottom-3 left-3 top-3 flex w-[240px] flex-col !rounded-[14px] px-3 py-4 transition-transform duration-200 ease-out",
-            open ? "translate-x-0" : "-translate-x-[110%]",
-          )}
-        >
-          <SidebarBody onClose={() => setOpen(false)} />
-        </aside>
-      </div>
+      {/* Drawn straight into <body>: inside the window, the top bar's blur would squeeze the menu into the bar */}
+      {mounted &&
+        createPortal(
+          <div
+            className={cn("fixed inset-0 z-[60] transition-opacity duration-200 xl:hidden", open ? "opacity-100" : "pointer-events-none opacity-0")}
+            aria-hidden={!open}
+          >
+            <div className="absolute inset-0 bg-black/30 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
+            <aside
+              className={cn(
+                "pop absolute bottom-3 left-3 top-3 flex w-[240px] flex-col !rounded-[14px] px-3 py-4 transition-transform duration-200 ease-out",
+                open ? "translate-x-0" : "-translate-x-[110%]",
+              )}
+            >
+              <SidebarBody onClose={() => setOpen(false)} />
+            </aside>
+          </div>,
+          document.body,
+        )}
     </>
   );
 }
