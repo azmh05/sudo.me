@@ -530,15 +530,26 @@ function QuickPassword({ flash }: { flash: (m: string) => void }) {
   );
 }
 
-// "Locks in 4:32". Starts again whenever you move or type, and locks the vault when it runs out.
+// "Unlocked" while you use the page, then "Locks in 4:55" counting down once you stop. (A number that
+// started again on every mouse move looked stuck at 5:00.) Locks the vault when it runs out.
 function LockTimer({ onLock, onLocked }: { onLock: () => Promise<void>; onLocked: () => void }) {
   const [left, setLeft] = useState(IDLE_MINUTES * 60);
   useEffect(() => {
     let lastUse = Date.now();
     let told = Date.now(); // when the server last heard from us
     let done = false;
-    const bump = () => {
+    let x = -1;
+    let y = -1;
+    const bump = (e: Event) => {
+      if (e.type === "mousemove") {
+        // Browsers can send a move while the mouse is still, and a mouse on a desk can shiver.
+        const { screenX, screenY } = e as MouseEvent;
+        if (Math.abs(screenX - x) < 3 && Math.abs(screenY - y) < 3) return;
+        x = screenX;
+        y = screenY;
+      }
       lastUse = Date.now();
+      setLeft(IDLE_MINUTES * 60);
     };
     const events = ["mousemove", "keydown", "pointerdown", "wheel"] as const;
     events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
@@ -561,5 +572,10 @@ function LockTimer({ onLock, onLocked }: { onLock: () => Promise<void>; onLocked
       clearInterval(t);
     };
   }, [onLock, onLocked]);
-  return <span className={cn("v-pill", left < 60 && "soon")}><LockOpen className="size-[13px]" /> Locks in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}</span>;
+  const inUse = left > IDLE_MINUTES * 60 - 5;
+  return (
+    <span className={cn("v-pill", left < 60 && "soon")} title={`Locks by itself after ${IDLE_MINUTES} minutes without use`}>
+      <LockOpen className="size-[13px]" /> {inUse ? "Unlocked" : `Locks in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}
+    </span>
+  );
 }
