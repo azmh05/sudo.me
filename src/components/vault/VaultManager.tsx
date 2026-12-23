@@ -13,6 +13,7 @@ import {
   restoreVaultItem,
   setupVault,
   unlockVaultAction,
+  type VaultCategoryRow,
   type VaultDeletedRow,
   type VaultItemRow,
   type VaultView,
@@ -24,6 +25,7 @@ import { ScrollRow } from "@/components/ScrollRow";
 import { cn } from "@/lib/utils";
 import { BankCard, iconOf, ItemButton, Meter, Ring, Secret, Sheet, subtitle, Tile, timeAgo, useLayout, WifiQr } from "./parts";
 import { copiedMessage, copySecret, VaultDetail } from "./VaultDetail";
+import { lockState } from "@/lib/lock-state";
 import { CategoryForm, ChangePasswordForm, ItemForm, type EditOptions } from "./VaultForm";
 
 const IDLE_MINUTES = 5;
@@ -42,23 +44,63 @@ export type VaultTools = {
   onLocked: () => void;
 };
 
+type Editing = { item: VaultItemRow | null; options: EditOptions; categories: VaultCategoryRow[]; category: number | null };
+
 export function VaultManager({ initial }: { initial: VaultView }) {
   const [view, setView] = useState<VaultView>(initial);
   const layout = useLayout();
   const refresh = useCallback(async () => setView(await getVault()), []);
   const locked = useCallback(() => setView({ status: "locked" }), []);
+  // The open add or edit form lives here, not in OpenVault, so what you typed is still there after a lock.
+  const [editing, setEditing] = useState<Editing | null>(null);
+  const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
+  const showItem = useRef<((id: number) => void) | null>(null); // set by OpenVault
+  const open = view.status === "open";
   const patch = useCallback((id: number, change: Partial<VaultItemRow>) => setView((v) => (v.status === "open" ? { ...v, items: v.items.map((i) => (i.id === id ? { ...i, ...change } : i)) } : v)), []);
+  const flash = useCallback((msg: string) => {
+    const t = { text: msg, n: Date.now() };
+    setToast(t);
+    window.setTimeout(() => setToast((now) => (now === t ? null : now)), 3500);
+  }, []);
+  const handle = useCallback(
+    (r: { locked?: true; error?: string }) => {
+      if (r.locked) {
+        locked();
+        return false;
+      }
+      return !r.error;
+    },
+    [locked],
+  );
 
   return (
     <div className={cn("v-root", layout === "mac" && "v-mac")}>
       {view.status === "open" ? (
-        <OpenVault view={view} layout={layout} refresh={refresh} onLocked={locked} patch={patch} />
+        <OpenVault view={view} layout={layout} refresh={refresh} onLocked={locked} patch={patch} handle={handle} flash={flash} onEdit={setEditing} editing={editing !== null} showItem={showItem} />
       ) : (
         <>
           <Bar layout={layout} />
-          {view.status === "new" ? <Setup onDone={refresh} /> : <Unlock onDone={refresh} />}
+          {view.status === "new" ? <Setup onDone={refresh} /> : <Unlock onDone={refresh} draft={editing !== null} />}
         </>
       )}
+      {editing && (
+        <Sheet label={editing.item ? "Edit item" : "Add item"} className="form" away={!open} onClose={() => setEditing(null)}>
+          <ItemForm
+            item={editing.item}
+            options={editing.options}
+            categories={editing.categories}
+            defaultCategory={editing.category}
+            tools={{ handle, flash }}
+            onClose={() => setEditing(null)}
+            onDone={async (id) => {
+              setEditing(null);
+              await refresh();
+              if (id && !editing.item) showItem.current?.(id);
+            }}
+          />
+        </Sheet>
+      )}
+      {open && toast && <Toast key={toast.n} text={toast.text} />}
     </div>
   );
 }
@@ -120,7 +162,7 @@ function Setup({ onDone }: { onDone: () => void }) {
   );
 }
 
-function Unlock({ onDone }: { onDone: () => void }) {
+function Unlock({ onDone, draft }: { onDone: () => void; draft: boolean }) {
   const [error, setError] = useState<string>();
   const [pending, start] = useTransition();
   return (
@@ -138,7 +180,7 @@ function Unlock({ onDone }: { onDone: () => void }) {
       >
         <LockTile />
         <h2>Vault is locked</h2>
-        <p className="mb-5 mt-1.5 text-muted">Enter your vault password to open it.</p>
+        <p className="mb-5 mt-1.5 text-muted">{draft ? "What you were typing is kept. Enter your vault password to carry on." : "Enter your vault password to open it."}</p>
         <div className="pw">
           <input name="pw" type="password" required autoFocus autoComplete="off" placeholder="Vault password" aria-label="Vault password" />
           <button type="submit" disabled={pending} aria-label={pending ? "Unlocking" : "Unlock"} className="go">{pending ? <RefreshCw className="size-4 animate-spin" /> : <ArrowRight className="size-[18px]" />}</button>
@@ -155,37 +197,31 @@ function Unlock({ onDone }: { onDone: () => void }) {
 type Filter = "all" | "pinned" | "recent" | "security";
 type SheetState = { type: "item"; id: number } | { type: "security" } | { type: "deleted" } | null;
 
-function OpenVault({ view, layout, refresh, onLocked, patch }: { view: Open; layout: "mac" | "widgets"; refresh: () => Promise<void>; onLocked: () => void; patch: (id: number, change: Partial<VaultItemRow>) => void }) {
+function OpenVault({ view, layout, refresh, onLocked, patch, handle, flash, onEdit, editing, showItem }: {
+  view: Open;
+  layout: "mac" | "widgets";
+  refresh: () => Promise<void>;
+  onLocked: () => void;
+  patch: (id: number, change: Partial<VaultItemRow>) => void;
+  handle: VaultTools["handle"];
+  flash: VaultTools["flash"];
+  onEdit: (editing: Editing) => void;
+  editing: boolean;
+  showItem: React.RefObject<((id: number) => void) | null>;
+}) {
   const [filter, setFilter] = useState<Filter>("all");
   const [cat, setCat] = useState<number | null>(null);
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [picked, setPicked] = useState(false); // phone-size screens show the list or the details, not both
   const [sheet, setSheet] = useState<SheetState>(null);
-  const [editing, setEditing] = useState<{ item: VaultItemRow | null; options: EditOptions } | null>(null);
   const [newCat, setNewCat] = useState(false);
   const [changePw, setChangePw] = useState(false);
-  const [toast, setToast] = useState<{ text: string; n: number } | null>(null);
 
   const lock = useCallback(async () => {
     onLocked();
     await lockVaultAction();
   }, [onLocked]);
-  const flash = useCallback((msg: string) => {
-    const t = { text: msg, n: Date.now() };
-    setToast(t);
-    window.setTimeout(() => setToast((now) => (now === t ? null : now)), 3500);
-  }, []);
-  const handle = useCallback(
-    (r: { locked?: true; error?: string }) => {
-      if (r.locked) {
-        onLocked();
-        return false;
-      }
-      return !r.error;
-    },
-    [onLocked],
-  );
   const used = useCallback(
     (id: number) => {
       patch(id, { usedAt: new Date().toISOString() });
@@ -193,10 +229,10 @@ function OpenVault({ view, layout, refresh, onLocked, patch }: { view: Open; lay
     },
     [handle, patch],
   );
-  const edit = useCallback((item: VaultItemRow | null, options: EditOptions = {}) => setEditing({ item, options }), []);
+  const { items, categories, deleted } = view;
+  const edit = useCallback((item: VaultItemRow | null, options: EditOptions = {}) => onEdit({ item, options, categories, category: cat }), [onEdit, categories, cat]);
   const tools: VaultTools = useMemo(() => ({ handle, flash, refresh, edit, used, onLocked }), [handle, flash, refresh, edit, used, onLocked]);
 
-  const { items, categories, deleted } = view;
   const catName = (id: number | null) => categories.find((c) => c.id === id)?.name;
   const recent = useMemo(() => items.filter((i) => i.usedAt).sort((a, b) => b.usedAt!.localeCompare(a.usedAt!)).slice(0, RECENT), [items]);
   const pinned = items.filter((i) => i.pinned);
@@ -229,6 +265,16 @@ function OpenVault({ view, layout, refresh, onLocked, patch }: { view: Open; lay
       setPicked(true);
     } else setSheet({ type: "item", id });
   };
+  // A new item was saved: show it.
+  useEffect(() => {
+    showItem.current = (id) => {
+      pickFilter("all");
+      openItem(id);
+    };
+    return () => {
+      showItem.current = null;
+    };
+  });
 
   const emptyCat = cat !== null && categories.find((c) => c.id === cat)?.count === 0;
   const removeCat = async () => {
@@ -263,7 +309,7 @@ function OpenVault({ view, layout, refresh, onLocked, patch }: { view: Open; lay
 
   const buttons = (
     <>
-      <LockTimer onLock={lock} onLocked={onLocked} />
+      <LockTimer onLock={lock} onLocked={onLocked} hold={editing} />
       <span className="ml-auto" />
       <button type="button" onClick={() => void lock()} className={cn("v-btn", layout === "widgets" && "glass")}><Lock /> Lock</button>
       <button type="button" onClick={() => edit(null)} className="v-btn main"><Plus /> Add item</button>
@@ -430,33 +476,12 @@ function OpenVault({ view, layout, refresh, onLocked, patch }: { view: Open; lay
           <Done onClick={() => setSheet(null)} />
         </Sheet>
       )}
-      {editing && (
-        <Sheet label={editing.item ? "Edit item" : "Add item"} className="form" onClose={() => setEditing(null)}>
-          <ItemForm
-            item={editing.item}
-            options={editing.options}
-            categories={categories}
-            defaultCategory={cat}
-            tools={tools}
-            onClose={() => setEditing(null)}
-            onDone={async (id) => {
-              setEditing(null);
-              await refresh();
-              if (id && !editing.item) {
-                pickFilter("all");
-                openItem(id);
-              }
-            }}
-          />
-        </Sheet>
-      )}
       <Modal open={newCat} onClose={() => setNewCat(false)} title="New category">
         <CategoryForm tools={tools} onDone={async () => { setNewCat(false); await refresh(); }} />
       </Modal>
       <Modal open={changePw} onClose={() => setChangePw(false)} title="Change vault password">
         <ChangePasswordForm onDone={() => { setChangePw(false); flash("Vault password changed."); }} />
       </Modal>
-      {toast && <Toast key={toast.n} text={toast.text} />}
     </>
   );
 }
@@ -532,7 +557,8 @@ function QuickPassword({ flash }: { flash: (m: string) => void }) {
 
 // "Unlocked" while you use the page, then "Locks in 4:55" counting down once you stop. (A number that
 // started again on every mouse move looked stuck at 5:00.) Locks the vault when it runs out.
-function LockTimer({ onLock, onLocked }: { onLock: () => Promise<void>; onLocked: () => void }) {
+// With `hold` (an add or edit form is open) it doesn't count down, and keeps the server's lock away too.
+function LockTimer({ onLock, onLocked, hold }: { onLock: () => Promise<void>; onLocked: () => void; hold: boolean }) {
   const [left, setLeft] = useState(IDLE_MINUTES * 60);
   useEffect(() => {
     let lastUse = Date.now();
@@ -554,14 +580,15 @@ function LockTimer({ onLock, onLocked }: { onLock: () => Promise<void>; onLocked
     const events = ["mousemove", "keydown", "pointerdown", "wheel"] as const;
     events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
     const t = setInterval(() => {
-      if (done) return;
+      // Behind the site's own lock screen you are signed out: asking the server would leave this page.
+      if (done || lockState.locked) return;
       const now = Date.now();
       const s = Math.ceil(IDLE_MINUTES * 60 - (now - lastUse) / 1000);
-      setLeft(Math.max(0, s));
-      if (s <= 0) {
+      if (!hold) setLeft(Math.max(0, s));
+      if (s <= 0 && !hold) {
         done = true;
         void onLock();
-      } else if (lastUse > told && now - told > 20_000) {
+      } else if ((hold || lastUse > told) && now - told > 20_000) {
         // The server locks on its own clock too, so tell it you're still here.
         told = now;
         void keepVaultOpen().then((r) => r.locked && onLocked(), () => {});
@@ -571,11 +598,11 @@ function LockTimer({ onLock, onLocked }: { onLock: () => Promise<void>; onLocked
       events.forEach((e) => window.removeEventListener(e, bump));
       clearInterval(t);
     };
-  }, [onLock, onLocked]);
+  }, [onLock, onLocked, hold]);
   const inUse = left > IDLE_MINUTES * 60 - 5;
   return (
-    <span className={cn("v-pill", left < 60 && "soon")} title={`Locks by itself after ${IDLE_MINUTES} minutes without use`}>
-      <LockOpen className="size-[13px]" /> {inUse ? "Unlocked" : `Locks in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}
+    <span className={cn("v-pill", !hold && left < 60 && "soon")} title={hold ? "Stays open while you add or edit an item" : `Locks by itself after ${IDLE_MINUTES} minutes without use`}>
+      <LockOpen className="size-[13px]" /> {hold || inUse ? "Unlocked" : `Locks in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`}
     </span>
   );
 }

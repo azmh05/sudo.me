@@ -46,7 +46,7 @@ export function ItemForm({
   options: EditOptions;
   categories: VaultCategoryRow[];
   defaultCategory: number | null;
-  tools: VaultTools;
+  tools: Pick<VaultTools, "handle" | "flash">;
   onClose: () => void;
   onDone: (id?: number) => void;
 }) {
