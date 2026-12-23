@@ -25,8 +25,8 @@ export const viewport: Viewport = {
 };
 
 // Applies the saved theme (dark, light or auto) and layout (Mac or Widgets) before the page paints,
-// so there's no flash. Dark and Mac are the defaults.
-const themeScript = `(function(){try{var r=document.documentElement;var t=localStorage.getItem('theme');var d=t==='light'?false:t==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:true;r.classList.toggle('dark',d);r.dataset.ui=localStorage.getItem('ui')==='widgets'?'widgets':'mac'}catch(e){}})()`;
+// so there's no flash. Dark and Mac are the defaults. The "ui" cookie tells the server which layout to draw.
+const themeScript = `(function(){try{var r=document.documentElement;var t=localStorage.getItem('theme');var d=t==='light'?false:t==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:true;r.classList.toggle('dark',d);var u=localStorage.getItem('ui')==='widgets'?'widgets':'mac';r.dataset.ui=u;document.cookie='ui='+u+';path=/;max-age=31536000;samesite=lax'}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -18,7 +18,7 @@ export function MiniPlayer() {
   return (
     <>
       {/* Space at the end of the page so the bar never hides the last item. */}
-      <div aria-hidden className="h-24" />
+      <div aria-hidden data-player-space className="h-24" />
       <div
         role="region"
         aria-label="Music player"

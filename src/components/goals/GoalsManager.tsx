@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, ShieldCheck, ShoppingBag, Target, X } from "lucide-react";
+import { Archive, CalendarDays, Infinity as NoDate, ListChecks, Minus, Plus, ShieldCheck, ShoppingBag, Target, X } from "lucide-react";
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import { addContribution, deleteContribution, deleteGoal, saveGoal, setGoalArchived } from "@/app/actions/goals";
 import { formatDay, todayISO } from "@/lib/dates";
@@ -9,14 +9,16 @@ import { senToInput } from "@/lib/money";
 import type { ActionResult, GoalRow } from "@/lib/types";
 import { cn, formatRM, formatSignedRM, percent } from "@/lib/utils";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
-import { EmptyState, Progress, StatCard, StatStrip } from "../ui";
+import { Actions, Amount, Box, DetailHead, Field, Figure, History, IconButton, MainButton, NoteBox, Pill, Ring, SectionTitle, SoftButton } from "../panes/parts";
+import { NumberWidget, PanesPage, RingRow, useOpenItem, Widget, type PaneItem } from "../panes/PanesPage";
 import { MoneyInput } from "../MoneyInput";
+import { GOAL_LOOK } from "./goal-look";
 import { useOpenNewFromUrl } from "@/lib/use-open-new";
 
 const TYPE_INFO = {
-  SAVINGS: { label: "Savings", icon: Target },
-  EMERGENCY: { label: "Emergency fund", icon: ShieldCheck },
-  PURCHASE: { label: "Future purchase", icon: ShoppingBag },
+  SAVINGS: { label: "Savings", ...GOAL_LOOK.SAVINGS },
+  EMERGENCY: { label: "Emergency fund", ...GOAL_LOOK.EMERGENCY },
+  PURCHASE: { label: "Future purchase", ...GOAL_LOOK.PURCHASE },
 } as const;
 
 type Open =
@@ -33,48 +35,54 @@ export function GoalsManager({ goals, avgSpending }: { goals: GoalRow[]; avgSpen
   const close = useCallback(() => setOpen(null), []);
   useOpenNewFromUrl(() => setOpen({ mode: "new" }));
   const active = goals.filter((g) => !g.archived);
-  const archived = goals.filter((g) => g.archived);
   const totalSaved = active.reduce((s, g) => s + g.saved, 0);
-  const totalTarget = active.reduce((s, g) => s + g.targetAmount, 0);
-  const perMonth = active.reduce((s, g) => s + (monthlyNeeded(g)?.perMonth ?? 0), 0);
+  const plans = active.map((g) => monthlyNeeded(g)).filter((x) => x !== null);
+  const perMonth = plans.reduce((sum, x) => sum + x.perMonth, 0);
+
+  const items: PaneItem[] = goals.map((g) => {
+    const { icon, color } = TYPE_INFO[g.type];
+    return {
+      id: String(g.id),
+      title: g.name,
+      sub: `${formatRM(g.saved)} of ${formatRM(g.targetAmount)}`,
+      find: `${TYPE_INFO[g.type].label} ${g.note ?? ""}`,
+      icon,
+      color,
+      right: g.saved >= g.targetAmount ? <Pill tone="ok">Reached</Pill> : <Amount>{percent(g.saved, g.targetAmount)}%</Amount>,
+      views: g.archived ? ["archived"] : ["all", g.type, g.targetDate ? "dated" : "open"],
+      detail: () => <GoalDetail goal={g} onOpen={setOpen} />,
+    };
+  });
 
   return (
     <>
-      {active.length > 0 && (
-        <StatStrip className="mb-8 @3xl:grid-cols-2">
-          <StatCard label="Saved across goals" value={formatRM(totalSaved)} hint={`of ${formatRM(totalTarget)} · ${percent(totalSaved, totalTarget)}%`} />
-          <StatCard label="To stay on track" value={formatRM(perMonth)} hint="per month, for goals with a date" />
-        </StatStrip>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 @5xl:grid-cols-3">
-        {active.map((g) => (
-          <GoalCard key={g.id} goal={g} onEdit={() => setOpen({ mode: "edit", goal: g })} onAdd={() => setOpen({ mode: "add", goal: g })} />
-        ))}
-        <button
-          type="button"
-          onClick={() => setOpen({ mode: "new" })}
-          className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-[14px] text-muted transition hover:border-muted hover:text-ink"
-        >
-          <Plus className="size-5" strokeWidth={1.75} />
-          New goal
-        </button>
-      </div>
-
-      {active.length === 0 && (
-        <div className="card mt-4">
-          <EmptyState icon={Target} title="No goals yet" text="Set a target — an emergency fund, a new laptop, a trip — and track your progress towards it." />
-        </div>
-      )}
-
-      {archived.length > 0 && (
-        <details className="mt-8">
-          <summary className="cursor-pointer text-[13px] text-muted hover:text-ink">Completed & archived ({archived.length})</summary>
-          <div className="mt-3 grid grid-cols-1 gap-4 opacity-70 md:grid-cols-2 @5xl:grid-cols-3">
-            {archived.map((g) => <GoalCard key={g.id} goal={g} onEdit={() => setOpen({ mode: "edit", goal: g })} />)}
-          </div>
-        </details>
-      )}
+      <PanesPage
+        title="Goals"
+        status={active.length > 0 && <Pill tone="ok">{formatRM(totalSaved)} saved</Pill>}
+        actions={
+          <MainButton onClick={() => setOpen({ mode: "new" })}>
+            <Plus /> New goal
+          </MainButton>
+        }
+        find="Search goals"
+        view="all"
+        tiles={[
+          { id: "all", label: "All", icon: ListChecks, color: "#007aff", empty: "No goals yet. Set a target, like an emergency fund, a new laptop or a trip." },
+          { id: "dated", label: "With a date", icon: CalendarDays, color: "#ff3b30" },
+          { id: "open", label: "No date", icon: NoDate, color: "#8e8e93" },
+        ]}
+        groups={[
+          { title: "Type", views: (Object.keys(TYPE_INFO) as GoalRow["type"][]).map((t) => ({ id: t, ...TYPE_INFO[t] })) },
+          { title: "More", views: goals.some((g) => g.archived) ? [{ id: "archived", label: "Archived", icon: Archive, color: "#8e8e93" }] : [] },
+        ]}
+        items={items}
+        widgets={
+          <>
+            {active.slice(0, 7).map((g) => <GoalWidget key={g.id} goal={g} />)}
+            <NumberWidget icon={CalendarDays} title="To stay on track" color="var(--negative)" value={formatRM(perMonth)} hint={plans.length ? `a month, ${plans.length} goal${plans.length === 1 ? "" : "s"} with a date` : "Add a date to a goal to see this"} />
+          </>
+        }
+      />
 
       <Modal
         open={open !== null}
@@ -95,49 +103,62 @@ export function GoalsManager({ goals, avgSpending }: { goals: GoalRow[]; avgSpen
   );
 }
 
-function GoalCard({ goal: g, onEdit, onAdd }: { goal: GoalRow; onEdit: () => void; onAdd?: () => void }) {
-  const { label, icon: Icon } = TYPE_INFO[g.type];
+function GoalWidget({ goal: g }: { goal: GoalRow }) {
+  const open = useOpenItem();
+  return (
+    <Widget title={g.name} onClick={() => open(String(g.id))}>
+      <RingRow
+        ring={<Ring value={percent(g.saved, g.targetAmount)} color={TYPE_INFO[g.type].color}>{percent(g.saved, g.targetAmount)}%</Ring>}
+        title={formatRM(g.saved)}
+      >
+        of {formatRM(g.targetAmount)}
+      </RingRow>
+    </Widget>
+  );
+}
+
+function GoalDetail({ goal: g, onOpen }: { goal: GoalRow; onOpen: (o: Open) => void }) {
+  const { label, icon, color } = TYPE_INFO[g.type];
+  const [busy, start] = useTransition();
   const pct = percent(g.saved, g.targetAmount);
   const reached = g.saved >= g.targetAmount;
   const plan = monthlyNeeded(g);
-
   return (
-    <div className="card flex min-h-48 flex-col p-5">
-      <button type="button" onClick={onEdit} className="flex items-start gap-3 text-left">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-subtle">
-          <Icon className="size-[18px] text-muted" strokeWidth={1.75} />
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate text-[15px] font-medium">{g.name}</span>
-          <span className="block text-[12px] text-muted">
-            {label}{g.targetDate ? ` · by ${monthYear(g.targetDate)}` : ""}
-          </span>
-        </span>
-      </button>
-
-      <div className="mb-4 mt-5">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[20px] font-semibold tracking-tight tabular-nums">{formatRM(g.saved)}</span>
-          <span className="text-[13px] tabular-nums text-muted">of {formatRM(g.targetAmount)}</span>
-        </div>
-        <Progress value={pct} className={cn("mt-2", reached && "[&>div]:bg-positive")} />
-        <p className={cn("mt-2 text-[12px]", reached ? "text-positive" : plan?.late ? "text-negative" : "text-muted")}>
-          {reached
-            ? "Goal reached"
-            : plan?.late
-              ? `Target date passed · ${formatRM(g.targetAmount - g.saved)} to go`
-              : plan
-                ? `${pct}% · save ${formatRM(plan.perMonth)}/month for ${plan.months} month${plan.months === 1 ? "" : "s"}`
-                : `${pct}% · ${formatRM(g.targetAmount - g.saved)} to go`}
-        </p>
-      </div>
-
-      {onAdd && (
-        <button type="button" onClick={onAdd} className="btn mt-auto h-9 w-full border border-line text-[13px] hover:bg-subtle">
-          <Plus className="size-4" /> Add money
-        </button>
+    <>
+      <DetailHead icon={icon} color={color} title={g.name} sub={g.archived ? `${label} · Archived` : label} onEdit={() => onOpen({ mode: "edit", goal: g })} />
+      <Figure left={<Ring value={pct} size={116} width={12} color={color}>{pct}%</Ring>} value={formatRM(g.saved)} sub={`saved of ${formatRM(g.targetAmount)}`}>
+        {reached ? <Pill tone="ok">Goal reached</Pill> : `${formatRM(g.targetAmount - g.saved)} to go`}
+      </Figure>
+      {!g.archived && (
+        <Actions>
+          <MainButton onClick={() => onOpen({ mode: "add", goal: g })}><Plus /> Add money</MainButton>
+          <SoftButton onClick={() => onOpen({ mode: "withdraw", goal: g })}><Minus /> Take out</SoftButton>
+        </Actions>
       )}
-    </div>
+      <Box>
+        <Field label="Target date">{g.targetDate ? monthYear(g.targetDate) : "No date"}</Field>
+        {!reached && (
+          <Field label="To stay on track">
+            {plan?.late ? <span className="text-negative">Target date passed</span> : plan ? `${formatRM(plan.perMonth)} a month for ${plan.months} month${plan.months === 1 ? "" : "s"}` : "Add a date to see this"}
+          </Field>
+        )}
+      </Box>
+      <NoteBox>{g.note}</NoteBox>
+      {g.contributions.length > 0 && <SectionTitle>History</SectionTitle>}
+      <History
+        rows={g.contributions.map((c) => ({
+          id: c.id,
+          title: c.note || (c.amount > 0 ? "Added" : "Taken out"),
+          sub: formatDay(c.date),
+          right: (
+            <>
+              <Amount className={c.amount > 0 ? "text-positive" : ""}>{formatSignedRM(c.amount, c.amount > 0 ? "+" : "-")}</Amount>
+              <IconButton label="Remove this entry" disabled={busy} onClick={() => confirm("Remove this entry?") && start(async () => void (await deleteContribution(c.id)))}><X /></IconButton>
+            </>
+          ),
+        }))}
+      />
+    </>
   );
 }
 
@@ -149,12 +170,11 @@ function GoalForm({ goal, avgSpending, onDone }: { goal?: GoalRow; avgSpending: 
   useEffect(() => {
     if (state?.ok) onDone();
   }, [state, onDone]);
-  const run = (fn: () => Promise<ActionResult>, close = true) =>
+  const run = (fn: () => Promise<ActionResult>) =>
     start(async () => {
       const r = await fn();
-      if (r?.ok) {
-        if (close) onDone();
-      } else setResult(r);
+      if (r?.ok) onDone();
+      else setResult(r);
     });
 
   return (
@@ -244,32 +264,6 @@ function GoalForm({ goal, avgSpending, onDone }: { goal?: GoalRow; avgSpending: 
         </div>
       </form>
 
-      {goal && goal.contributions.length > 0 && (
-        <div className="border-t border-line pt-4">
-          <p className="mb-2 text-[13px] font-medium">History</p>
-          <ul className="space-y-1 text-[13px]">
-            {goal.contributions.map((c) => (
-              <li key={c.id} className="group flex items-center justify-between gap-3 text-muted">
-                <span className="truncate">{formatDay(c.date)}{c.note ? ` · ${c.note}` : ""}</span>
-                <span className="flex shrink-0 items-center gap-2">
-                  <span className={cn("tabular-nums", c.amount > 0 ? "text-positive" : "text-ink")}>
-                    {formatSignedRM(c.amount, c.amount > 0 ? "+" : "-")}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => run(() => deleteContribution(c.id), false)}
-                    aria-label="Remove this entry"
-                    className="rounded p-0.5 text-muted opacity-60 hover:bg-subtle hover:text-ink hover:opacity-100"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }

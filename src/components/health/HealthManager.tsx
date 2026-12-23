@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, Check, ClipboardList, HeartPulse, Pencil, Plus, Stethoscope } from "lucide-react";
+import { Bell, CalendarDays, CalendarPlus, Check, CirclePause, ClipboardList, Droplet, Eye, History as HistoryIcon, IdCard, Play, Plus, Repeat, Smile, Stethoscope, Syringe, type LucideIcon } from "lucide-react";
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import {
   completeAppointment,
@@ -24,11 +24,11 @@ import {
   type CheckupRow,
   type HealthProfileRow,
 } from "@/lib/types";
-import { cn, formatRM } from "@/lib/utils";
-import { ToneBadge } from "../DueBadge";
+import { formatRM } from "@/lib/utils";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
 import { MoneyInput } from "../MoneyInput";
-import { EmptyState } from "../ui";
+import { Actions, Amount, Box, DetailHead, Field, Figure, MainButton, NoteBox, Pill, SoftButton, Tile } from "../panes/parts";
+import { NumberWidget, PanesPage, useOpenItem, Widget, type PaneItem } from "../panes/PanesPage";
 import { useOpenNewFromUrl } from "@/lib/use-open-new";
 
 type Open =
@@ -56,6 +56,17 @@ function when(a: AppointmentRow) {
   return `${formatDay(a.date)}${a.time ? `, ${formatTime(a.time)}` : ""}`;
 }
 
+const LOOKS: [RegExp, { icon: LucideIcon; color: string }][] = [
+  [/dent|teeth|scaling|gigi/i, { icon: Smile, color: "#30b0c7" }],
+  [/blood|darah/i, { icon: Droplet, color: "#d1343f" }],
+  [/eye|mata|optic/i, { icon: Eye, color: "#5856d6" }],
+  [/vaccin|jab|inject/i, { icon: Syringe, color: "#34c759" }],
+  [/screen|x-ray|scan/i, { icon: ClipboardList, color: "#ff9500" }],
+];
+const lookOf = (name: string) => LOOKS.find(([words]) => words.test(name))?.[1] ?? { icon: Stethoscope, color: "#ff2d55" };
+const weekday = (iso: string) => new Intl.DateTimeFormat("en-MY", { weekday: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
+const TONE_PILL = { overdue: "bad", soon: "warn", later: "ok" } as const;
+
 export function HealthManager({
   checkups,
   upcoming,
@@ -77,134 +88,101 @@ export function HealthManager({
   const close = useCallback(() => setOpen(null), []);
   useOpenNewFromUrl(() => setOpen({ mode: "appointment" }));
   const activeCheckups = checkups.filter((c) => c.active);
-  const paused = checkups.filter((c) => !c.active);
+  const toBook = activeCheckups.filter((c) => checkupStage(c).stage === "book");
+  const year = todayISO().slice(0, 4);
+  const pastThisYear = past.filter((a) => a.date.startsWith(year));
 
   const title =
     open?.mode === "checkup" ? (open.checkup ? "Edit check-up" : "New recurring check-up") :
     open?.mode === "appointment" ? (open.appointment ? "Edit appointment" : open.checkup ? `Book: ${open.checkup.name}` : "New appointment") :
     open?.mode === "complete" ? `Done: ${open.appointment.title}` :
-    open?.mode === "profile" ? "Health info" : "";
+    open?.mode === "profile" ? "Medical card" : "";
 
+  const appointment = (a: AppointmentRow, view: string, group: string | undefined, right: React.ReactNode): PaneItem => ({
+    id: `a${a.id}`,
+    title: a.title,
+    sub: [`${formatDay(a.date)}${a.time ? ` · ${formatTime(a.time)}` : ""}`, a.place].filter(Boolean).join(" · "),
+    find: `${a.note ?? ""} ${a.outcome ?? ""}`,
+    ...lookOf(a.title),
+    right,
+    views: [view],
+    group,
+    detail: () => <AppointmentDetail appt={a} onOpen={setOpen} />,
+  });
+
+  const items: PaneItem[] = [
+    ...pending.map((a) => appointment(a, "upcoming", "How did it go?", <Pill tone="warn">Mark done</Pill>)),
+    ...upcoming.map((a) => appointment(a, "upcoming", pending.length ? "Coming up" : undefined, <Pill tone="ok">{relativeDay(a.date)}</Pill>)),
+    ...[...activeCheckups, ...checkups.filter((c) => !c.active)].map((c): PaneItem => {
+      const st = checkupStage(c);
+      return {
+        id: `c${c.id}`,
+        title: c.name,
+        sub: st.stage === "booked" ? st.label : c.nextDueDate ? `${st.stage === "book" ? "Due" : "Next"} ${formatDay(c.nextDueDate)}` : "No due date",
+        find: `${c.place ?? ""} ${c.note ?? ""}`,
+        ...lookOf(c.name),
+        right: !c.active ? <Pill>Paused</Pill> : st.stage === "booked" ? <Pill tone="ok">Booked</Pill> : st.stage === "book" ? <Pill tone={TONE_PILL[st.tone]}>Book now</Pill> : null,
+        views: c.active ? ["checkups", ...(st.stage === "book" ? ["book"] : [])] : ["paused"],
+        detail: () => <CheckupDetail checkup={c} onOpen={setOpen} />,
+      };
+    }),
+    ...past.map((a) => appointment(a, "past", a.date.slice(0, 4), a.cost !== null && <Amount>{formatRM(a.cost)}</Amount>)),
+    {
+      id: "card",
+      title: "Medical card",
+      sub: "Blood type, allergies, emergency contact",
+      icon: IdCard,
+      color: "#af52de",
+      views: ["card"],
+      detail: () => <CardDetail profile={profile} onEdit={() => setOpen({ mode: "profile" })} />,
+    },
+  ];
+
+  const next = upcoming[0];
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
-        <div className="space-y-4 @3xl:col-span-2">
-          {pending.length > 0 && (
-            <div className="card overflow-hidden border-warning/40">
-              <div className="border-b border-line bg-warning/5 px-5 py-3">
-                <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">How did it go?</h2>
-                <p className="text-[13px] text-muted">These appointments have passed. Mark them done to schedule the next one.</p>
-              </div>
-              <ul className="divide-y divide-line">
-                {pending.map((a) => (
-                  <AppointmentLine key={a.id} appt={a} onEdit={() => setOpen({ mode: "appointment", appointment: a })} onDone={() => setOpen({ mode: "complete", appointment: a })} />
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <section className="card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-line px-5 py-3">
-              <div>
-                <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">Recurring check-ups</h2>
-                <p className="text-[12px] text-muted">Reminds you when it&apos;s time to book</p>
-              </div>
-              <button type="button" onClick={() => setOpen({ mode: "checkup" })} className="btn-ghost h-9 px-3 text-[13px]">
-                <Plus className="size-4" /> Add
-              </button>
-            </div>
-            {activeCheckups.length === 0 ? (
-              <EmptyState icon={Stethoscope} title="No check-ups yet" text="Add things you do regularly, like dental scaling every 6 months." />
-            ) : (
-              <ul className="divide-y divide-line">
-                {activeCheckups.map((c) => {
-                  const st = checkupStage(c);
-                  return (
-                    <li key={c.id} className="flex items-center gap-3 px-5 py-3.5">
-                      <button type="button" onClick={() => setOpen({ mode: "checkup", checkup: c })} className="min-w-0 flex-1 text-left">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                          <span className="truncate text-[15px] font-medium">{c.name}</span>
-                          <ToneBadge tone={st.tone} label={st.label} />
-                        </div>
-                        <p className="mt-0.5 truncate text-[13px] text-muted">
-                          {[intervalLabel(c.intervalValue, c.intervalUnit), c.place, c.lastDoneDate ? `last done ${formatDay(c.lastDoneDate)}` : null].filter(Boolean).join(" · ")}
-                        </p>
-                      </button>
-                      {st.stage === "booked" ? (
-                        <button type="button" onClick={() => setOpen({ mode: "appointment", appointment: c.booked! })} className="btn h-9 shrink-0 border border-line px-3 text-[13px] hover:bg-subtle">
-                          View
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setOpen({ mode: "appointment", checkup: c })}
-                          className={cn("btn h-9 shrink-0 px-3 text-[13px]", st.stage === "book" ? "bg-accent text-accent-ink hover:opacity-90" : "border border-line hover:bg-subtle")}
-                        >
-                          <CalendarPlus className="size-4" strokeWidth={1.75} /> Booked it
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {paused.length > 0 && (
-              <details className="border-t border-line px-5 py-3">
-                <summary className="cursor-pointer text-[13px] text-muted hover:text-ink">Paused ({paused.length})</summary>
-                <ul className="mt-2 space-y-1">
-                  {paused.map((c) => (
-                    <li key={c.id}>
-                      <button type="button" onClick={() => setOpen({ mode: "checkup", checkup: c })} className="text-[14px] text-muted hover:text-ink">
-                        {c.name}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </section>
-
-          <section className="card overflow-hidden">
-            <div className="flex items-center justify-between border-b border-line px-5 py-3">
-              <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">Upcoming appointments</h2>
-              <button type="button" onClick={() => setOpen({ mode: "appointment" })} className="btn-primary h-9 px-3 text-[13px]">
-                <Plus className="size-4" /> Add appointment
-              </button>
-            </div>
-            {upcoming.length === 0 ? (
-              <EmptyState icon={HeartPulse} title="Nothing booked" text="After booking in MySejahtera or by phone, add it here to get reminders." />
-            ) : (
-              <ul className="divide-y divide-line">
-                {upcoming.map((a) => (
-                  <AppointmentLine key={a.id} appt={a} onEdit={() => setOpen({ mode: "appointment", appointment: a })} />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {past.length > 0 && (
-            <details className="card overflow-hidden">
-              <summary className="cursor-pointer px-5 py-3.5 text-[15px] font-medium">History ({past.length})</summary>
-              <ul className="divide-y divide-line border-t border-line">
-                {past.map((a) => (
-                  <li key={a.id} className="px-5 py-3">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="truncate text-[14px] font-medium">{a.title}</span>
-                      {a.cost !== null && <span className="shrink-0 text-[13px] tabular-nums text-muted">{formatRM(a.cost)}</span>}
-                    </div>
-                    <p className="text-[13px] text-muted">{[formatDay(a.date), a.place].filter(Boolean).join(" · ")}</p>
-                    {a.outcome && <p className="mt-1 whitespace-pre-line text-[13px]">{a.outcome}</p>}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </div>
-
-        <aside className="@3xl:col-span-1">
-          <ProfileCard profile={profile} onEdit={() => setOpen({ mode: "profile" })} />
-        </aside>
-      </div>
+      <PanesPage
+        title="Health"
+        status={
+          <>
+            {pending.length > 0 && <Pill tone="warn">{pending.length} to mark done</Pill>}
+            {toBook.length > 0 ? <Pill tone="warn">{toBook.length} to book</Pill> : activeCheckups.length > 0 && !pending.length && <Pill tone="ok">Up to date</Pill>}
+          </>
+        }
+        actions={
+          <>
+            <SoftButton onClick={() => setOpen({ mode: "checkup" })}><Plus /> Add check-up</SoftButton>
+            <MainButton onClick={() => setOpen({ mode: "appointment" })}><Plus /> Add appointment</MainButton>
+          </>
+        }
+        find="Search health"
+        view="upcoming"
+        widgetsView="checkups"
+        tiles={[
+          { id: "upcoming", label: "Upcoming", icon: CalendarDays, color: "#ff2d55", empty: "Nothing booked. After booking in MySejahtera or by phone, add it here to get reminders." },
+          { id: "checkups", label: "Check-ups", icon: Repeat, color: "#30b0c7", empty: "No check-ups yet. Add things you do regularly, like dental scaling every 6 months." },
+          { id: "book", label: "To book", icon: Bell, color: "#ff9500", empty: "Nothing to book right now." },
+          { id: "past", label: "Past", icon: HistoryIcon, color: "#8e8e93", empty: "Appointments you mark done are kept here." },
+        ]}
+        groups={[
+          {
+            title: "Me",
+            views: [
+              { id: "card", label: "Medical card", icon: IdCard, color: "#af52de", count: "" },
+              ...(activeCheckups.length < checkups.length ? [{ id: "paused", label: "Paused check-ups", icon: CirclePause, color: "#8e8e93" }] : []),
+            ],
+          },
+        ]}
+        items={items}
+        widgets={
+          <>
+            <NextWidget appt={next} onAdd={() => setOpen({ mode: "appointment" })} />
+            <CardWidget profile={profile} />
+            {activeCheckups.slice(0, 3).map((c) => <CheckupWidget key={c.id} checkup={c} />)}
+            <NumberWidget icon={HistoryIcon} title="Past visits" color="var(--muted)" value={pastThisYear.length} hint="this year" href="/health?view=past" />
+          </>
+        }
+      />
 
       <Modal open={open !== null} onClose={close} title={title}>
         {open?.mode === "checkup" && <CheckupForm checkup={open.checkup} onDone={close} />}
@@ -218,65 +196,152 @@ export function HealthManager({
   );
 }
 
-function AppointmentLine({ appt: a, onEdit, onDone }: { appt: AppointmentRow; onEdit: () => void; onDone?: () => void }) {
-  const today = a.date === todayISO();
+function DateTile({ iso }: { iso: string }) {
   return (
-    <li className="flex items-center gap-3 px-5 py-3.5">
-      <div className={cn("grid w-12 shrink-0 place-items-center rounded-xl py-1.5 text-center", today ? "bg-accent text-accent-ink" : "bg-subtle")}>
-        <span className="text-[11px] uppercase leading-tight">
-          {new Intl.DateTimeFormat("en-MY", { month: "short", timeZone: "UTC" }).format(new Date(`${a.date}T00:00:00Z`))}
-        </span>
-        <span className="text-[17px] font-semibold leading-tight">{Number(a.date.slice(8))}</span>
-      </div>
-      <button type="button" onClick={onEdit} className="min-w-0 flex-1 text-left">
-        <p className="truncate text-[15px] font-medium">{a.title}</p>
-        <p className="truncate text-[13px] text-muted">
-          {[`${relativeDay(a.date)}${a.time ? ` · ${formatTime(a.time)}` : ""}`, a.place, a.reference ? `Ref ${a.reference}` : null].filter(Boolean).join(" · ")}
-        </p>
-        {a.note && <p className="truncate text-[12px] text-warning">{a.note}</p>}
-      </button>
-      {onDone && (
-        <button type="button" onClick={onDone} className="btn h-9 shrink-0 border border-line px-3 text-[13px] hover:bg-subtle">
-          <Check className="size-4" strokeWidth={2} /> Done
-        </button>
-      )}
-    </li>
+    <span className="grid size-[72px] shrink-0 content-center justify-items-center rounded-[18px] bg-[#ff2d55] text-white [background-image:linear-gradient(rgb(255_255_255/0.18),rgb(0_0_0/0.1))]">
+      <span className="text-[12px] font-semibold uppercase leading-tight">{new Intl.DateTimeFormat("en-MY", { month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`))}</span>
+      <span className="text-[28px] font-bold leading-none tabular-nums">{Number(iso.slice(8))}</span>
+    </span>
   );
 }
 
-function ProfileCard({ profile: p, onEdit }: { profile: HealthProfileRow; onEdit: () => void }) {
-  const rows: [string, string | null][] = [
-    ["Blood type", p.bloodType],
-    ["Allergies", p.allergies],
-    ["Regular medicines", p.medications],
-    ["Conditions", p.conditions],
-    ["Emergency contact", p.emergencyName ? `${p.emergencyName}${p.emergencyRelation ? ` (${p.emergencyRelation})` : ""}${p.emergencyPhone ? ` · ${p.emergencyPhone}` : ""}` : null],
-    ["Notes", p.note],
-  ];
-  const empty = rows.every(([, v]) => !v);
+function AppointmentDetail({ appt: a, onOpen }: { appt: AppointmentRow; onOpen: (o: Open) => void }) {
+  const done = a.status === "DONE";
+  const canFinish = !done && a.date <= todayISO();
   return (
-    <section className="card">
-      <div className="flex items-center justify-between border-b border-line px-5 py-3">
-        <h2 className="flex items-center gap-2 text-[16px] font-semibold leading-tight tracking-[-0.01em]">
-          <ClipboardList className="size-4 text-muted" strokeWidth={1.75} /> Health info
-        </h2>
-        <button type="button" onClick={onEdit} className="btn-ghost h-8 px-2.5 text-[13px]">
-          <Pencil className="size-3.5" /> Edit
-        </button>
-      </div>
-      {empty ? (
-        <p className="px-5 py-6 text-[13px] text-muted">Keep your blood type, allergies, medicines and an emergency contact handy for clinic forms.</p>
-      ) : (
-        <dl className="divide-y divide-line">
-          {rows.filter(([, v]) => v).map(([k, v]) => (
-            <div key={k} className="px-5 py-3">
-              <dt className="text-[12px] text-muted">{k}</dt>
-              <dd className="mt-0.5 whitespace-pre-line text-[14px]">{v}</dd>
-            </div>
-          ))}
-        </dl>
+    <>
+      <DetailHead {...lookOf(a.title)} title={a.title} sub={done ? "Past appointment" : "Appointment"} onEdit={() => onOpen({ mode: "appointment", appointment: a })} />
+      <Box>
+        <div className="flex items-center gap-5 p-[18px]">
+          <DateTile iso={a.date} />
+          <div>
+            <div className="text-[17px] font-semibold">{weekday(a.date)}{a.time ? `, ${formatTime(a.time)}` : ""}</div>
+            <div className="text-muted">{relativeDay(a.date)}</div>
+          </div>
+        </div>
+      </Box>
+      {!done && (
+        <Actions>
+          {canFinish && <MainButton onClick={() => onOpen({ mode: "complete", appointment: a })}><Check /> Mark done</MainButton>}
+          <SoftButton onClick={() => onOpen({ mode: "appointment", appointment: a })}><CalendarDays /> Change date</SoftButton>
+        </Actions>
       )}
-    </section>
+      <Box>
+        <Field label="Place">{a.place}</Field>
+        <Field label="Booked via">{a.bookedVia && BOOKED_VIA_LABEL[a.bookedVia]}</Field>
+        <Field label="Reference">{a.reference}</Field>
+        <Field label="Cost">{a.cost !== null && formatRM(a.cost)}</Field>
+      </Box>
+      <NoteBox label="What the doctor said">{a.outcome}</NoteBox>
+      <NoteBox label="Prepare / remember">{a.note}</NoteBox>
+    </>
+  );
+}
+
+function CheckupDetail({ checkup: c, onOpen }: { checkup: CheckupRow; onOpen: (o: Open) => void }) {
+  const [busy, start] = useTransition();
+  const st = checkupStage(c);
+  return (
+    <>
+      <DetailHead {...lookOf(c.name)} title={c.name} sub="Recurring check-up" onEdit={() => onOpen({ mode: "checkup", checkup: c })} />
+      <Figure
+        label={st.stage === "booked" ? "Booked for" : "Next due"}
+        value={st.stage === "booked" ? formatDay(c.booked!.date) : c.nextDueDate ? formatDay(c.nextDueDate) : "Not set"}
+        right={!c.active ? <Pill>Paused</Pill> : st.stage === "booked" ? <Pill tone="ok" icon={Check}>Booked</Pill> : st.stage === "book" ? <Pill tone={TONE_PILL[st.tone]}>{st.tone === "overdue" ? "Overdue" : "Time to book"}</Pill> : <Pill tone="ok">All good</Pill>}
+      />
+      <Actions>
+        {!c.active ? (
+          <SoftButton disabled={busy} onClick={() => start(async () => void (await setCheckupActive(c.id, true)))}><Play /> Resume check-up</SoftButton>
+        ) : st.stage === "booked" ? (
+          <SoftButton onClick={() => onOpen({ mode: "appointment", appointment: c.booked! })}><CalendarDays /> View appointment</SoftButton>
+        ) : (
+          <MainButton onClick={() => onOpen({ mode: "appointment", checkup: c })}><CalendarPlus /> Booked it</MainButton>
+        )}
+      </Actions>
+      <Box>
+        <Field label="Repeats">{intervalLabel(c.intervalValue, c.intervalUnit)}</Field>
+        <Field label="Last done">{c.lastDoneDate && formatDay(c.lastDoneDate)}</Field>
+        <Field label="Usual clinic">{c.place}</Field>
+        <Field label="Remind me">{`${c.bookLeadDays} day${c.bookLeadDays === 1 ? "" : "s"} before it's due`}</Field>
+      </Box>
+      <NoteBox>{c.note}</NoteBox>
+    </>
+  );
+}
+
+const emergency = (p: HealthProfileRow) => (p.emergencyName ? `${p.emergencyName}${p.emergencyRelation ? ` (${p.emergencyRelation})` : ""}${p.emergencyPhone ? ` · ${p.emergencyPhone}` : ""}` : p.emergencyPhone);
+
+function CardDetail({ profile: p, onEdit }: { profile: HealthProfileRow; onEdit: () => void }) {
+  const empty = Object.values(p).every((v) => !v);
+  return (
+    <>
+      <DetailHead icon={IdCard} color="#af52de" title="Medical card" sub="Handy for clinic forms" onEdit={onEdit} editLabel={empty ? "Fill in" : "Edit"} />
+      {empty ? (
+        <Box><p className="px-[18px] py-4 text-muted">Keep your blood type, allergies, medicines and an emergency contact here.</p></Box>
+      ) : (
+        <>
+          <Box>
+            <Field label="Blood type">{p.bloodType}</Field>
+            <Field label="Allergies">{p.allergies}</Field>
+            <Field label="Medicines">{p.medications}</Field>
+            <Field label="Conditions">{p.conditions}</Field>
+            <Field label="Emergency">{emergency(p)}</Field>
+          </Box>
+          <NoteBox label="Notes">{p.note}</NoteBox>
+        </>
+      )}
+    </>
+  );
+}
+
+function NextWidget({ appt: a, onAdd }: { appt?: AppointmentRow; onAdd: () => void }) {
+  const openItem = useOpenItem();
+  return (
+    <Widget wide icon={CalendarDays} title="Next appointment" color="var(--negative)" onClick={a ? () => openItem(`a${a.id}`) : onAdd}>
+      {a ? (
+        <div className="mt-3.5 flex items-center gap-4">
+          <DateTile iso={a.date} />
+          <div className="min-w-0">
+            <div className="truncate text-[17px] font-semibold">{a.title}</div>
+            <div className="truncate text-muted">{[`${weekday(a.date)}${a.time ? `, ${formatTime(a.time)}` : ""}`, a.place].filter(Boolean).join(" · ")}</div>
+            {a.note && <div className="truncate text-[12.5px] text-muted">{a.note}</div>}
+          </div>
+        </div>
+      ) : (
+        <p className="mt-3.5 text-muted">Nothing booked. Click here to add an appointment.</p>
+      )}
+    </Widget>
+  );
+}
+
+function CardWidget({ profile: p }: { profile: HealthProfileRow }) {
+  const openItem = useOpenItem();
+  return (
+    <Widget wide icon={IdCard} title="Medical card" onClick={() => openItem("card")} className="!text-white" style={{ background: "linear-gradient(120deg,#a01c48,#d93a68 60%,#e5636f)" }}>
+      <dl className="mt-3.5 grid grid-cols-2 gap-x-4 gap-y-2.5">
+        {([["Blood type", p.bloodType], ["Allergies", p.allergies], ["Medicines", p.medications], ["Emergency", emergency(p)]] as const).map(([k, v]) => (
+          <div key={k} className="min-w-0">
+            <dt className="text-[12.5px]">{k}</dt>
+            <dd className="truncate font-semibold">{v || "Not set"}</dd>
+          </div>
+        ))}
+      </dl>
+    </Widget>
+  );
+}
+
+function CheckupWidget({ checkup: c }: { checkup: CheckupRow }) {
+  const openItem = useOpenItem();
+  const st = checkupStage(c);
+  return (
+    <Widget onClick={() => openItem(`c${c.id}`)}>
+      <div className="flex items-center gap-2.5">
+        <Tile {...lookOf(c.name)} size={40} />
+        <span className="min-w-0 truncate font-semibold">{c.name}</span>
+      </div>
+      <p className="mb-2 mt-3 text-muted">{st.stage === "booked" ? formatDay(c.booked!.date) : c.nextDueDate ? `${st.stage === "book" ? "Due" : "Next"} ${formatDay(c.nextDueDate)}` : "No due date"}</p>
+      <div>{st.stage === "booked" ? <Pill tone="ok">Booked</Pill> : st.stage === "book" ? <Pill tone={TONE_PILL[st.tone]}>Book now</Pill> : <Pill tone="ok">All good</Pill>}</div>
+    </Widget>
   );
 }
 

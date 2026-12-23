@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, Check, CheckSquare, ChevronRight, Flag, HeartPulse, Plus, Receipt } from "lucide-react";
+import { CalendarDays, Check, HeartPulse, Plus, Receipt } from "lucide-react";
 import { useActionState, useCallback, useEffect, useOptimistic, useState, useTransition } from "react";
 import { deleteEvent, deleteTask, saveEvent, saveTask, toggleTask } from "@/app/actions/planner";
 import { formatDay, formatTime, todayISO } from "@/lib/dates";
 import { REMIND_OPTIONS, type ActionResult, type EventRow, type PlannerItem, type TaskRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
+import { MainButton, Pill, SoftButton, Tile } from "../panes/parts";
 
 type Editing = { kind: "task"; task?: TaskRow; date?: string } | { kind: "event"; event?: EventRow; date?: string } | null;
 
@@ -32,17 +33,13 @@ export function usePlannerEditor() {
   return { setEditing, modal };
 }
 
-export function AddButtons({ date, compact }: { date?: string; compact?: boolean }) {
+export function AddButtons({ date }: { date?: string }) {
   const { setEditing, modal } = usePlannerEditor();
   return (
     <>
       <div className="flex gap-2">
-        <button type="button" onClick={() => setEditing({ kind: "event", date })} className={cn("btn border border-line hover:bg-subtle", compact ? "h-9 px-3 text-[13px]" : "h-10")}>
-          <CalendarDays className="size-4" strokeWidth={1.75} /> Event
-        </button>
-        <button type="button" onClick={() => setEditing({ kind: "task", date })} className={cn("btn-primary", compact ? "h-9 px-3 text-[13px]" : "h-10")}>
-          <Plus className="size-4" strokeWidth={2} /> Task
-        </button>
+        <SoftButton onClick={() => setEditing({ kind: "event", date })}><CalendarDays /> Add event</SoftButton>
+        <MainButton onClick={() => setEditing({ kind: "task", date })}><Plus /> Add task</MainButton>
       </div>
       {modal}
     </>
@@ -51,7 +48,7 @@ export function AddButtons({ date, compact }: { date?: string; compact?: boolean
 
 // ---------- Task checkbox (updates instantly, saves in the background) ----------
 
-export function TaskCheck({ task, size = "md" }: { task: TaskRow; size?: "md" | "sm" }) {
+export function TaskCheck({ task, size = 24 }: { task: TaskRow; size?: number }) {
   const [optimistic, setOptimistic] = useOptimistic(task.done);
   const [, start] = useTransition();
   return (
@@ -67,58 +64,61 @@ export function TaskCheck({ task, size = "md" }: { task: TaskRow; size?: "md" | 
           await toggleTask(task.id, !optimistic);
         });
       }}
+      style={{ width: size, height: size }}
       className={cn(
-        "grid shrink-0 place-items-center rounded-full border transition",
-        size === "sm" ? "size-[18px]" : "size-5",
-        optimistic ? "border-accent bg-accent text-accent-ink" : "border-muted/50 hover:border-ink",
+        "grid shrink-0 place-items-center rounded-full border-2 transition",
+        optimistic ? "border-[#34c759] bg-[#34c759] text-white" : "border-faint hover:border-[#34c759] group-data-[on]:border-white",
       )}
     >
-      {optimistic && <Check className="size-3" strokeWidth={3} />}
+      {optimistic && <Check style={{ width: size * 0.6, height: size * 0.6 }} strokeWidth={3} />}
     </button>
   );
 }
 
-const PRIORITY_LABEL = { HIGH: "High", NORMAL: "Normal", LOW: "Low" } as const;
+export const PRIORITY_LABEL = { HIGH: "High", NORMAL: "Normal", LOW: "Low" } as const;
 
-// ---------- Item list (agenda / day view) ----------
+/** Icon and colour of everything on the planner that isn't a task. */
+export const KIND_LOOK = {
+  event: { icon: CalendarDays, color: "#007aff" },
+  health: { icon: HeartPulse, color: "#ff2d55" },
+  bill: { icon: Receipt, color: "#ff9500" },
+} as const;
 
-export function ItemList({ items, empty, showDate = false, flat = false }: { items: PlannerItem[]; empty?: string; showDate?: boolean; flat?: boolean }) {
+// ---------- Item list (Dashboard and one day of the calendar) ----------
+
+export function ItemList({ items, empty }: { items: PlannerItem[]; empty?: string }) {
   const { setEditing, modal } = usePlannerEditor();
 
-  if (!items.length) return empty ? <p className="px-5 py-4 text-[13px] text-muted">{empty}</p> : null;
+  if (!items.length) return empty ? <p className="py-3 text-muted">{empty}</p> : null;
 
   return (
     <>
-      <ul className={flat ? undefined : "divide-y divide-line"}>
+      <ul className="-mx-2 mt-1.5">
         {items.map((it) => {
-          const timeLabel = it.kind === "task" && it.time ? formatTime(it.time) : null;
-          const sub = [showDate ? formatDay(it.date) : null, timeLabel, it.sub].filter(Boolean).join(" · ");
+          const overdue = it.kind === "task" && it.date && it.date < todayISO();
+          const sub = it.kind === "task" ? [it.date ? formatDay(it.date) : "Anytime", it.time && formatTime(it.time)].filter(Boolean).join(" · ") : it.sub;
+          const row = "flex min-w-0 flex-1 items-center gap-2 text-left";
           const body = (
             <>
               <span className="min-w-0 flex-1">
-                <span className={cn("flex items-center gap-1.5 truncate text-[14px]", !flat && "font-medium", it.task?.done && "text-muted line-through")}>
-                  {it.task?.priority === "HIGH" && !it.task.done && <Flag className="size-3.5 shrink-0 text-negative" strokeWidth={2} />}
-                  <span className="truncate">{it.title}</span>
-                </span>
-                {sub && <span className="block truncate text-[12px] text-muted">{sub}</span>}
+                <span className={cn("block truncate font-medium", it.task?.done && "text-muted line-through")}>{it.title}</span>
+                {sub && <span className={cn("block truncate text-[12.5px]", overdue && !it.task?.done ? "text-negative" : "text-muted")}>{sub}</span>}
               </span>
-              {it.href && <ChevronRight className="size-4 shrink-0 text-muted" />}
+              {it.task?.priority === "HIGH" && !it.task.done && <Pill tone="bad">High</Pill>}
             </>
           );
           return (
-            <li key={it.key} className={flat ? "row-line py-1.5" : "flex items-center gap-3 px-5 py-2.5"}>
-              {it.kind === "task" && it.task ? (
-                <TaskCheck task={it.task} />
-              ) : (
-                <KindIcon kind={it.kind} />
-              )}
+            <li key={it.key} className="flex items-center gap-[11px] rounded-[9px] p-2 transition-colors hover:bg-fill">
+              <span className="grid w-9 shrink-0 place-items-center">
+                {it.kind === "task" ? it.task && <TaskCheck task={it.task} /> : <Tile {...KIND_LOOK[it.kind]} />}
+              </span>
               {it.href ? (
-                <Link href={it.href} className="flex min-w-0 flex-1 items-center gap-2 hover:opacity-80">{body}</Link>
+                <Link href={it.href} className={row}>{body}</Link>
               ) : (
                 <button
                   type="button"
                   onClick={() => (it.task ? setEditing({ kind: "task", task: it.task }) : it.event && setEditing({ kind: "event", event: it.event }))}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  className={row}
                 >
                   {body}
                 </button>
@@ -129,15 +129,6 @@ export function ItemList({ items, empty, showDate = false, flat = false }: { ite
       </ul>
       {modal}
     </>
-  );
-}
-
-export function KindIcon({ kind }: { kind: PlannerItem["kind"] }) {
-  const Icon = kind === "event" ? CalendarDays : kind === "health" ? HeartPulse : kind === "bill" ? Receipt : CheckSquare;
-  return (
-    <span className={cn("grid size-5 shrink-0 place-items-center", kind === "health" ? "text-negative/80" : "text-muted")}>
-      <Icon className="size-[18px]" strokeWidth={1.75} />
-    </span>
   );
 }
 

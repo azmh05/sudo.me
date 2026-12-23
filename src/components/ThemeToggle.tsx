@@ -61,6 +61,7 @@ export function LayoutPicker() {
   function pick(l: Layout) {
     try {
       localStorage.setItem("ui", l);
+      document.cookie = `ui=${l};path=/;max-age=31536000;samesite=lax`;
     } catch {}
     document.documentElement.dataset.ui = l;
     setLayout(l);

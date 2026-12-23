@@ -2,8 +2,12 @@
 
 import {
   AlertTriangle,
+  Bell,
   Briefcase,
+  CalendarDays,
   CarFront,
+  Check,
+  Clock,
   Copy,
   Download,
   Eye,
@@ -12,18 +16,17 @@ import {
   FolderLock,
   GraduationCap,
   HeartPulse,
-  ImageIcon,
   Landmark,
   Package,
   Paperclip,
   Plus,
-  Search,
   ShieldCheck,
-  Upload,
   UserRound,
+  X,
   type LucideIcon,
 } from "lucide-react";
-import { useActionState, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { deleteRecord, deleteRecordFile, revealRecordNumber, saveRecord, uploadRecordFile } from "@/app/actions/records";
 import { formatDay, todayISO } from "@/lib/dates";
 import { expiryInfo } from "@/lib/schedule";
@@ -36,9 +39,9 @@ import {
   type RecordRow,
 } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { DueBadge } from "../DueBadge";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
-import { EmptyState, StatCard, StatStrip } from "../ui";
+import { Box, DetailHead, Field, IconButton, MainButton, NoteBox, Notice, Pill, Ring, SectionTitle, dueTone } from "../panes/parts";
+import { NumberWidget, PanesPage, RingRow, useOpenItem, Widget, WidgetIcons, type PaneItem } from "../panes/PanesPage";
 import { useOpenNewFromUrl } from "@/lib/use-open-new";
 
 const ICON: Record<RecordCategoryKey, LucideIcon> = {
@@ -52,9 +55,20 @@ const ICON: Record<RecordCategoryKey, LucideIcon> = {
   PURCHASE: Package,
   OTHER: FileText,
 };
+const COLOR: Record<RecordCategoryKey, string> = {
+  IDENTITY: "#007aff",
+  VEHICLE: "#30b0c7",
+  INSURANCE: "#34c759",
+  EDUCATION: "#af52de",
+  FINANCE: "#e0a800",
+  WORK: "#ff9500",
+  HEALTH: "#ff2d55",
+  PURCHASE: "#5856d6",
+  OTHER: "#8e8e93",
+};
 const ORDER = Object.keys(RECORD_CATEGORY_LABEL) as RecordCategoryKey[];
 
-type Open = { mode: "new" } | { mode: "view"; id: number } | null;
+type Open = { mode: "new" } | { mode: "edit"; id: number } | null;
 
 function formatBytes(n: number) {
   if (n < 1024) return `${n} B`;
@@ -66,148 +80,133 @@ const needsAttention = (r: RecordRow) => r.expiryDate !== null && expiryInfo(r.e
 
 export function RecordsManager({ records, keyReady }: { records: RecordRow[]; keyReady: boolean }) {
   const [open, setOpen] = useState<Open>(null);
-  const [q, setQ] = useState("");
-  const [cat, setCat] = useState<RecordCategoryKey | "">("");
+  // A new record opens straight away, so you can add its files.
+  const router = useRouter();
   const close = useCallback(() => setOpen(null), []);
+  const created = useCallback((id: number) => {
+    setOpen(null);
+    router.push(`/records?item=${id}`, { scroll: false });
+  }, [router]);
   useOpenNewFromUrl(() => setOpen({ mode: "new" }));
 
-  const filtered = useMemo(() => {
-    const term = q.trim().toLowerCase();
-    return records.filter(
-      (r) =>
-        (!cat || r.category === cat) &&
-        (!term ||
-          [r.title, r.issuer, r.note, RECORD_CATEGORY_LABEL[r.category]].some((t) => t?.toLowerCase().includes(term))),
-    );
-  }, [records, q, cat]);
+  const attention = records.filter(needsAttention).sort((a, b) => a.expiryDate!.localeCompare(b.expiryDate!));
+  const recent = [...records].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 8).map((r) => r.id);
+  const files = records.reduce((n, r) => n + r.files.length, 0);
+  const editing = open?.mode === "edit" ? records.find((r) => r.id === open.id) : undefined;
 
-  const attention = records
-    .filter(needsAttention)
-    .sort((a, b) => a.expiryDate!.localeCompare(b.expiryDate!));
-  const expired = attention.filter((r) => expiryInfo(r.expiryDate!, r.remindDays).tone === "overdue").length;
-  const viewing = open?.mode === "view" ? records.find((r) => r.id === open.id) : undefined;
+  const items: PaneItem[] = records.map((r) => {
+    const expiry = r.expiryDate ? expiryInfo(r.expiryDate, r.remindDays) : null;
+    return {
+      id: String(r.id),
+      title: r.title,
+      sub: r.expiryDate ? `${expiry!.tone === "overdue" ? "Expired" : "Expires"} ${formatDay(r.expiryDate)}` : RECORD_CATEGORY_LABEL[r.category],
+      find: [r.issuer, r.note, RECORD_CATEGORY_LABEL[r.category]].filter(Boolean).join(" "),
+      icon: ICON[r.category],
+      color: COLOR[r.category],
+      right:
+        expiry && expiry.tone !== "later" ? (
+          <Pill tone={dueTone(expiry.tone)}>{expiry.days < 0 ? "Expired" : expiry.days === 0 ? "Today" : `${expiry.days} day${expiry.days === 1 ? "" : "s"}`}</Pill>
+        ) : r.files.length ? (
+          <span className="flex items-center gap-1 text-[12.5px] tabular-nums text-muted group-data-[on]:text-white">
+            <Paperclip className="size-[13px]" /> {r.files.length}
+          </span>
+        ) : null,
+      views: ["all", r.category, ...(needsAttention(r) ? ["soon"] : []), ...(r.expiryDate ? ["dated"] : []), ...(recent.includes(r.id) ? ["recent"] : [])],
+      detail: () => <RecordDetail record={r} keyReady={keyReady} onEdit={() => setOpen({ mode: "edit", id: r.id })} />,
+    };
+  });
 
   return (
     <>
-      {!keyReady && (
-        <div className="mb-4 flex gap-3 rounded-2xl border border-warning/30 bg-warning/10 p-4 text-[13px]">
-          <AlertTriangle className="size-5 shrink-0 text-warning" strokeWidth={1.75} />
-          <p>
-            <span className="font-medium">Encryption isn&apos;t set up yet.</span> You can save records, but document numbers and
-            file uploads need an <code className="rounded bg-surface px-1">ENCRYPTION_KEY</code> in your <code className="rounded bg-surface px-1">.env</code> file. See the Step 4 notes.
-          </p>
-        </div>
-      )}
+      <PanesPage
+        title="Records"
+        status={attention.length > 0 ? <Pill tone="warn">{attention.length} to renew</Pill> : !keyReady && <Pill tone="warn" icon={AlertTriangle}>Encryption isn&apos;t set up</Pill>}
+        actions={
+          <MainButton onClick={() => setOpen({ mode: "new" })}>
+            <Plus /> Add record
+          </MainButton>
+        }
+        find="Search records"
+        view="all"
+        tiles={[
+          { id: "all", label: "All", icon: FolderLock, color: "#007aff", empty: "No records yet. Add your IC, driving licence, certificates or insurance." },
+          { id: "soon", label: "Expiring", icon: Bell, color: "#ff9500", empty: "Nothing to renew." },
+          { id: "recent", label: "Recent", icon: Clock, color: "#30b0c7" },
+          { id: "dated", label: "With expiry", icon: CalendarDays, color: "#ff3b30" },
+        ]}
+        groups={[
+          {
+            title: "Categories",
+            views: ORDER.filter((c) => c !== "OTHER" || records.some((r) => r.category === c)).map((c) => ({
+              id: c,
+              label: RECORD_CATEGORY_LABEL[c],
+              icon: ICON[c],
+              color: COLOR[c],
+              empty: `Nothing here yet: ${RECORD_CATEGORY_HINT[c]}.`,
+            })),
+          },
+        ]}
+        items={items}
+        widgets={
+          <>
+            <Widget wide icon={Clock} title="Recent" color="var(--teal)" right="Tap to open">
+              <WidgetIcons ids={recent.slice(0, 4).map(String)} empty="Records you add show here." />
+            </Widget>
+            <RenewWidget record={attention[0]} />
+            <NumberWidget icon={FolderLock} title="All records" color="var(--accent)" value={records.length} hint={`${files} file${files === 1 ? "" : "s"}, stored encrypted`} />
+          </>
+        }
+      />
 
-      <StatStrip className="mb-8 grid-cols-3 @3xl:grid-cols-3">
-        <StatCard label="Records" value={String(records.length)} />
-        <StatCard label="Expiring soon" value={String(attention.length - expired)} />
-        <StatCard label="Expired" value={String(expired)} hint={expired > 0 ? <span className="text-negative">Renew these</span> : undefined} />
-      </StatStrip>
-
-      {attention.length > 0 && (
-        <div className="card mb-4 overflow-hidden">
-          <div className="border-b border-line px-5 py-3">
-            <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">Needs attention</h2>
-          </div>
-          <ul className="divide-y divide-line">
-            {attention.map((r) => (
-              <RecordLine key={r.id} record={r} onOpen={() => setOpen({ mode: "view", id: r.id })} />
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <div className="mb-4 flex flex-wrap gap-2">
-        <div className="relative min-w-0 flex-1 basis-56">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" strokeWidth={1.75} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" placeholder="Search records" aria-label="Search records" className="input h-10 pl-10 text-[14px]" />
-        </div>
-        <select value={cat} onChange={(e) => setCat(e.target.value as RecordCategoryKey | "")} aria-label="Category" className="input h-10 w-auto text-[14px]">
-          <option value="">All categories</option>
-          {ORDER.map((c) => <option key={c} value={c}>{RECORD_CATEGORY_LABEL[c]}</option>)}
-        </select>
-        <button type="button" onClick={() => setOpen({ mode: "new" })} className="btn-primary h-10">
-          <Plus className="size-[18px]" strokeWidth={2} /> Add record
-        </button>
-      </div>
-
-      {records.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={FolderLock} title="No records yet" text="Add your IC, driving licence, certificates or insurance — with expiry reminders and encrypted scans." />
-        </div>
-      ) : filtered.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={Search} title="Nothing matches" text="Try a different search or category." />
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-2">
-          {ORDER.filter((c) => filtered.some((r) => r.category === c)).map((c) => {
-            const Icon = ICON[c];
-            return (
-              <section key={c} className="card self-start overflow-hidden">
-                <div className="flex items-center gap-2 border-b border-line px-5 py-3">
-                  <Icon className="size-4 text-muted" strokeWidth={1.75} />
-                  <h2 className="text-[16px] font-semibold leading-tight tracking-[-0.01em]">{RECORD_CATEGORY_LABEL[c]}</h2>
-                </div>
-                <ul className="divide-y divide-line">
-                  {filtered.filter((r) => r.category === c).map((r) => (
-                    <RecordLine key={r.id} record={r} onOpen={() => setOpen({ mode: "view", id: r.id })} />
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      )}
-
-      <Modal open={open !== null} onClose={close} title={open?.mode === "new" ? "New record" : viewing?.title ?? "Record"}>
-        {open?.mode === "new" && <RecordForm onSaved={(id) => setOpen({ mode: "view", id })} onDone={close} />}
-        {open?.mode === "view" &&
-          (viewing ? (
-            <RecordDetail key={viewing.id} record={viewing} keyReady={keyReady} onDone={close} />
-          ) : (
-            <p className="py-6 text-center text-[13px] text-muted">Loading…</p>
-          ))}
+      <Modal open={open !== null} onClose={close} title={open?.mode === "new" ? "New record" : "Edit record"}>
+        {open?.mode === "new" && <RecordForm onSaved={created} onDone={close} />}
+        {editing && <RecordForm record={editing} onDone={close} />}
       </Modal>
     </>
   );
 }
 
-function RecordLine({ record: r, onOpen }: { record: RecordRow; onOpen: () => void }) {
-  const sub = [r.issuer, r.hasNumber ? `•••• ${r.numberLast4 ?? ""}`.trim() : null].filter(Boolean).join(" · ");
+function RenewWidget({ record: r }: { record?: RecordRow }) {
+  const open = useOpenItem();
+  if (!r) {
+    return (
+      <Widget icon={Bell} title="Renew soon" color="var(--positive)">
+        <p className="mt-3.5 text-muted">Nothing to renew. Records close to their expiry date show here.</p>
+      </Widget>
+    );
+  }
+  const { days } = expiryInfo(r.expiryDate!, r.remindDays);
   return (
-    <li>
-      <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 px-5 py-3 text-left transition-colors hover:bg-subtle/60">
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-medium">{r.title}</span>
-          {sub && <span className="block truncate text-[13px] text-muted">{sub}</span>}
-        </span>
-        {r.files.length > 0 && (
-          <span className="flex shrink-0 items-center gap-1 text-[12px] text-muted">
-            <Paperclip className="size-3.5" /> {r.files.length}
-          </span>
-        )}
-        {r.expiryDate && <DueBadge date={r.expiryDate} variant="expiry" remindDays={r.remindDays} className="shrink-0" />}
-      </button>
-    </li>
+    <Widget icon={Bell} title="Renew soon" color="var(--warning)" onClick={() => open(String(r.id))}>
+      <RingRow ring={<Ring value={(Math.max(0, days) / Math.max(1, r.remindDays)) * 100} color={days < 0 ? "#ff3b30" : "#ff9500"}>{Math.abs(days)}</Ring>} title={r.title}>
+        {days < 0 ? "days ago" : "days left"}
+        <br />
+        {formatDay(r.expiryDate!)}
+      </RingRow>
+    </Widget>
   );
 }
 
-function RecordDetail({ record, keyReady, onDone }: { record: RecordRow; keyReady: boolean; onDone: () => void }) {
+function RecordDetail({ record: r, keyReady, onEdit }: { record: RecordRow; keyReady: boolean; onEdit: () => void }) {
+  const expiry = r.expiryDate ? expiryInfo(r.expiryDate, r.remindDays) : null;
   return (
-    <div className="space-y-5">
-      {record.hasNumber && <NumberReveal record={record} />}
-      <FilesSection record={record} keyReady={keyReady} />
-      <div className="border-t border-line pt-4">
-        <p className="mb-3 text-[13px] font-medium">Details</p>
-        <RecordForm record={record} onDone={onDone} />
-        <p className="mt-3 text-[12px] text-muted">
-          Last updated{" "}
-          {new Intl.DateTimeFormat("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(record.updatedAt))}
-        </p>
-      </div>
-    </div>
+    <>
+      <DetailHead icon={ICON[r.category]} color={COLOR[r.category]} title={r.title} sub={RECORD_CATEGORY_LABEL[r.category]} onEdit={onEdit} />
+      {expiry && expiry.tone !== "later" && <Notice icon={AlertTriangle}>{expiry.label}. Time to renew.</Notice>}
+      <Box>
+        {r.hasNumber && <NumberReveal record={r} />}
+        <Field label="Issued by">{r.issuer}</Field>
+        <Field label="Issue date">{r.issueDate && formatDay(r.issueDate)}</Field>
+        <Field label="Expiry date">{r.expiryDate ? formatDay(r.expiryDate) : "No expiry"}</Field>
+        {r.expiryDate && <Field label="Remind me">{r.remindDays === 1 ? "1 day" : `${r.remindDays} days`} before</Field>}
+      </Box>
+      <NoteBox>{r.note}</NoteBox>
+      <FilesSection record={r} keyReady={keyReady} />
+      <p className="mt-3.5 text-[12.5px] text-muted">
+        Stored encrypted on your laptop · updated{" "}
+        {new Intl.DateTimeFormat("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(r.updatedAt))}
+      </p>
+    </>
   );
 }
 
@@ -244,23 +243,20 @@ function NumberReveal({ record }: { record: RecordRow }) {
   };
 
   return (
-    <div className="rounded-xl bg-subtle px-4 py-3">
-      <p className="text-[12px] text-muted">Document number</p>
-      <div className="mt-1 flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-[16px] tracking-wide select-all">
-          {value ?? `•••• •••• ${record.numberLast4 ?? ""}`}
-        </span>
-        {value && (
-          <button type="button" onClick={copy} className="btn-ghost h-8 px-2 text-[13px]" aria-label="Copy number">
-            <Copy className="size-4" /> {copied ? "Copied" : ""}
-          </button>
-        )}
-        <button type="button" onClick={() => (value ? setValue(null) : show())} disabled={pending} className="btn-ghost h-8 px-2 text-[13px]">
-          {value ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {value ? "Hide" : pending ? "…" : "Show"}
-        </button>
-      </div>
-      {error && <p className="mt-1 text-[12px] text-negative">{error}</p>}
-    </div>
+    <>
+      <Field
+        label="Number"
+        action={
+          <>
+            {value && <IconButton label={copied ? "Copied" : "Copy number"} onClick={copy}>{copied ? <Check /> : <Copy />}</IconButton>}
+            <IconButton label={value ? "Hide number" : "Show number"} disabled={pending} onClick={() => (value ? setValue(null) : show())}>{value ? <EyeOff /> : <Eye />}</IconButton>
+          </>
+        }
+      >
+        {value ? <span className="select-all font-mono text-[14.5px] tracking-wide">{value}</span> : <><span className="tracking-[0.16em] text-muted">••••••</span> {record.numberLast4}</>}
+      </Field>
+      {error && <p className="px-3.5 pb-2 text-[12.5px] text-negative">{error}</p>}
+    </>
   );
 }
 
@@ -274,72 +270,66 @@ function FilesSection({ record, keyReady }: { record: RecordRow; keyReady: boole
   }, [state]);
 
   return (
-    <div>
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-[13px] font-medium">Files {record.files.length > 0 && <span className="text-muted">({record.files.length})</span>}</p>
-        <span className="text-[12px] text-muted">Stored encrypted on your laptop</span>
-      </div>
-
-      {record.files.length > 0 && (
-        <ul className="mb-3 divide-y divide-line rounded-xl border border-line">
-          {record.files.map((f) => <FileLine key={f.id} file={f} />)}
-        </ul>
+    <>
+      <SectionTitle>Files</SectionTitle>
+      <Box className="!mt-1.5 divide-y divide-line">
+        {record.files.map((f) => <FileLine key={f.id} file={f} />)}
+        <form ref={formRef} action={action}>
+          <input type="hidden" name="recordId" value={record.id} />
+          <label
+            className={cn(
+              "flex min-h-[50px] cursor-pointer items-center gap-2 px-3.5 font-medium text-accent hover:bg-fill",
+              (!keyReady || uploading) && "pointer-events-none opacity-60",
+            )}
+          >
+            <Paperclip className="size-[18px]" strokeWidth={1.8} />
+            {uploading ? "Encrypting & uploading…" : "Attach a PDF or photo (max 8 MB)"}
+            <input
+              key={inputKey}
+              type="file"
+              name="file"
+              accept="application/pdf,image/jpeg,image/png,image/webp"
+              className="sr-only"
+              disabled={!keyReady || uploading}
+              onChange={(e) => e.currentTarget.files?.length && formRef.current?.requestSubmit()}
+            />
+          </label>
+        </form>
+      </Box>
+      {!keyReady && (
+        <p className="mt-2 text-[12.5px] text-warning">
+          Document numbers and files need an <code>ENCRYPTION_KEY</code> in your <code>.env</code> file (see README).
+        </p>
       )}
-
-      <form ref={formRef} action={action}>
-        <input type="hidden" name="recordId" value={record.id} />
-        <label
-          className={cn(
-            "flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-line px-4 py-4 text-[14px] text-muted transition hover:border-muted hover:text-ink",
-            (!keyReady || uploading) && "pointer-events-none opacity-60",
-          )}
-        >
-          <Upload className="size-4" strokeWidth={1.75} />
-          {uploading ? "Encrypting & uploading…" : "Upload PDF or photo (max 8 MB)"}
-          <input
-            key={inputKey}
-            type="file"
-            name="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp"
-            className="sr-only"
-            disabled={!keyReady || uploading}
-            onChange={(e) => e.currentTarget.files?.length && formRef.current?.requestSubmit()}
-          />
-        </label>
-      </form>
       <div className="mt-2">
         <FormError message={state?.error} />
       </div>
-    </div>
+    </>
   );
 }
 
 function FileLine({ file: f }: { file: RecordFileRow }) {
   const [pending, start] = useTransition();
-  const isImage = f.mimeType.startsWith("image/");
   const url = `/api/files/${f.id}`;
 
   return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
-      <a href={url} target="_blank" rel="noopener noreferrer" className="flex min-w-0 flex-1 items-center gap-3">
-        {isImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt="" className="size-10 shrink-0 rounded-lg border border-line object-cover" />
-        ) : (
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-subtle">
-            {f.mimeType === "application/pdf" ? <FileText className="size-[18px] text-muted" strokeWidth={1.75} /> : <ImageIcon className="size-[18px] text-muted" />}
-          </span>
-        )}
-        <span className="min-w-0">
-          <span className="block truncate text-[13px] font-medium hover:underline">{f.name}</span>
-          <span className="block text-[12px] text-muted">{formatBytes(f.size)} · {formatDay(todayISO(new Date(f.createdAt)))}</span>
+    <div className="flex min-h-[54px] items-center gap-3 py-2 pl-3.5 pr-2">
+      {f.mimeType.startsWith("image/") ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt="" className="h-[38px] w-8 shrink-0 rounded-md object-cover" />
+      ) : (
+        <span className="grid h-[38px] w-8 shrink-0 place-items-center rounded-md bg-fill text-accent">
+          <FileText className="size-[18px]" strokeWidth={1.8} />
         </span>
-      </a>
-      <a href={`${url}?download=1`} className="btn-ghost h-8 px-2" aria-label="Download">
-        <Download className="size-4" />
-      </a>
-      <ConfirmDelete label="Delete" pending={pending} onConfirm={() => start(async () => void (await deleteRecordFile(f.id)))} />
-    </li>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{f.name}</span>
+        <span className="block text-[12.5px] text-muted">{formatBytes(f.size)} · {formatDay(todayISO(new Date(f.createdAt)))}</span>
+      </span>
+      <a href={url} target="_blank" rel="noopener noreferrer" className="btn-ghost h-8 px-2" aria-label={`Open ${f.name}`} title="Open"><Eye className="size-4" /></a>
+      <a href={`${url}?download=1`} className="btn-ghost h-8 px-2" aria-label={`Download ${f.name}`} title="Download"><Download className="size-4" /></a>
+      <IconButton label={`Delete ${f.name}`} disabled={pending} onClick={() => confirm(`Delete ${f.name}?`) && start(async () => void (await deleteRecordFile(f.id)))}><X /></IconButton>
+    </div>
   );
 }
 

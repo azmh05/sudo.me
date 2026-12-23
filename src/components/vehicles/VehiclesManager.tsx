@@ -1,7 +1,7 @@
 "use client";
 
 import { Attachments, FileDrop } from "../Attachments";
-import { Bike, Check, Gauge, Pencil, Plus } from "lucide-react";
+import { BatteryCharging, Bell, Bike, Car, Check, CircleDot, Disc3, Droplets, Gauge, Link as LinkIcon, Play, Plus, Receipt, Snowflake, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
 import {
   deleteVehicle,
@@ -17,10 +17,10 @@ import { formatDay, todayISO } from "@/lib/dates";
 import { formatKm, kmStatus } from "@/lib/km";
 import { daysUntil } from "@/lib/schedule";
 import type { AccountOption, ActionResult, CategoryOption, VehicleItemRow, VehicleRow } from "@/lib/types";
-import { cn, formatRM } from "@/lib/utils";
-import { ToneBadge } from "../DueBadge";
+import { formatRM } from "@/lib/utils";
 import { ConfirmDelete, FormError, Modal } from "../Modal";
-import { EmptyState } from "../ui";
+import { Actions, Amount, Box, DetailHead, Field, Figure, History, MainButton, NoteBox, Pill, Ring, SectionTitle, SoftButton } from "../panes/parts";
+import { FootButton, NumberWidget, PanesPage, Widget, WidgetRows, type PaneItem, type PaneView } from "../panes/PanesPage";
 import { MoneyInput } from "../MoneyInput";
 
 const ITEM_SUGGESTIONS = [
@@ -62,6 +62,20 @@ function updatedLabel(iso: string | null) {
   return days <= 0 ? "updated today" : days === 1 ? "updated yesterday" : `updated ${days} days ago`;
 }
 
+const LOOKS: [RegExp, { icon: LucideIcon; color: string }][] = [
+  [/oil|minyak|coolant|fluid/i, { icon: Droplets, color: "#c77700" }],
+  [/tyre|tire|tayar|wheel/i, { icon: CircleDot, color: "#48484a" }],
+  [/air ?con|filter|cabin/i, { icon: Snowflake, color: "#32ade6" }],
+  [/brake|brek/i, { icon: Disc3, color: "#d1343f" }],
+  [/chain|sprocket|belt/i, { icon: LinkIcon, color: "#8e8e93" }],
+  [/batter|bateri|spark/i, { icon: BatteryCharging, color: "#34c759" }],
+];
+const lookOf = (name: string) => LOOKS.find(([words]) => words.test(name))?.[1] ?? { icon: Wrench, color: "#5856d6" };
+const vehicleIcon = (v: VehicleRow) => (/wave|motor|bike|honda|yamaha|suzuki|kawasaki|lc|ex5|y15|vario/i.test(`${v.name} ${v.note ?? ""}`) ? Bike : Car);
+const vehicleName = (v: VehicleRow) => (v.plate ? `${v.name} · ${v.plate}` : v.name);
+const statusOf = (v: VehicleRow, i: VehicleItemRow) => (i.active ? kmStatus(v.odometer, i.nextDueKm, i.lastDoneKm, i.intervalKm) : null);
+const RING = { overdue: "#ff3b30", soon: "#ff9500", later: "#34c759" };
+
 export function VehiclesManager({
   vehicles,
   accounts,
@@ -78,59 +92,93 @@ export function VehiclesManager({
 
   const title =
     open?.mode === "vehicle" ? (open.vehicle ? "Edit vehicle" : "New vehicle") :
-    open?.mode === "odometer" ? `Update km · ${open.vehicle.name}` :
-    open?.mode === "item" ? (open.item ? "Edit service item" : "New service item") :
+    open?.mode === "odometer" ? "Update km" :
+    open?.mode === "item" ? (open.item ? "Edit service" : "New service") :
     open?.mode === "service" ? `Service done: ${open.item.name}` : "";
+
+  const left = (v: VehicleRow, i: VehicleItemRow) => (!i.active ? 9e9 : statusOf(v, i)?.left ?? 8e9);
+  const all = [...active, ...archived].flatMap((v) => [...v.items].sort((a, b) => left(v, a) - left(v, b)).map((i) => ({ v, i, st: statusOf(v, i) })));
+  const soon = all.filter(({ v, st }) => !v.archived && st && st.tone !== "later");
+  const year = todayISO().slice(0, 4);
+  const logs = all.flatMap(({ i }) => i.logs).filter((l) => l.doneDate.startsWith(year));
+
+  const items = all.map(({ v, i, st }): PaneItem => ({
+    id: String(i.id),
+    title: i.name,
+    sub: !i.active ? "Paused" : st?.label ?? "No target set",
+    find: `${vehicleName(v)} ${i.note ?? ""}`,
+    ...lookOf(i.name),
+    right: st && <Ring value={st.progress ?? (st.left < 0 ? 100 : 0)} size={32} width={4.5} color={RING[st.tone]} />,
+    views: [`v${v.id}`, ...(v.archived ? [] : ["all"]), ...(!v.archived && st && st.tone !== "later" ? ["soon"] : [])],
+    group: vehicleName(v),
+    detail: () => <ServiceDetail vehicle={v} item={i} onOpen={setOpen} />,
+  }));
+
+  const vehicleView = (v: VehicleRow): PaneView => ({
+    id: `v${v.id}`,
+    label: v.name,
+    icon: vehicleIcon(v),
+    color: v.archived ? "#8e8e93" : vehicleIcon(v) === Bike ? "#ff3b30" : "#30b0c7",
+    count: formatKm(v.odometer),
+    empty: "No services yet. Add one, like Engine oil every 2,000 km.",
+    above: (
+      <div className="flex items-center gap-1.5">
+        <span className="min-w-0 flex-1 truncate text-[12.5px] text-muted">Km {updatedLabel(v.odometerDate)}</span>
+        {!v.archived && <button type="button" className="btn h-[30px] bg-fill !px-2.5 text-[13px]" onClick={() => setOpen({ mode: "odometer", vehicle: v })}><Gauge className="size-4" /> Update km</button>}
+        <button type="button" className="btn h-[30px] bg-fill !px-2.5 text-[13px]" onClick={() => setOpen({ mode: "vehicle", vehicle: v })} aria-label={`Edit ${v.name}`}>Edit</button>
+      </div>
+    ),
+  });
 
   return (
     <>
-      {active.length === 0 ? (
-        <div className="card">
-          <EmptyState icon={Bike} title="No vehicles yet" text="Add your motorcycle, then track oil changes and other upkeep by mileage." />
-          <div className="flex justify-center pb-8">
-            <button type="button" onClick={() => setOpen({ mode: "vehicle" })} className="btn-primary h-10">
-              <Plus className="size-4" /> Add vehicle
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {active.map((v) => (
-            <VehicleCard key={v.id} vehicle={v} onOpen={setOpen} />
-          ))}
-          <button
-            type="button"
-            onClick={() => setOpen({ mode: "vehicle" })}
-            className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-line text-[14px] text-muted transition hover:border-muted hover:text-ink"
-          >
-            <Plus className="size-4" /> Add another vehicle
-          </button>
-        </div>
-      )}
-
-      {archived.length > 0 && (
-        <details className="mt-8">
-          <summary className="cursor-pointer text-[13px] text-muted hover:text-ink">Archived vehicles ({archived.length})</summary>
-          <ul className="card mt-3 divide-y divide-line opacity-70">
-            {archived.map((v) => (
-              <li key={v.id}>
-                <button type="button" onClick={() => setOpen({ mode: "vehicle", vehicle: v })} className="w-full px-5 py-3 text-left text-[14px] hover:bg-subtle/60">
-                  {v.name}{v.plate ? ` · ${v.plate}` : ""}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-
-      <p className="mt-6 text-[13px] text-muted">
-        The Hub can&apos;t read your bike&apos;s odometer, so tap <b className="font-medium text-ink">Update km</b> now and then (for example when you refuel) to keep the “km left” figures accurate.
-      </p>
+      <PanesPage
+        title="Maintenance"
+        status={soon.length ? <Pill tone={soon.some((s) => s.st!.tone === "overdue") ? "bad" : "warn"}>{soon.length} due soon</Pill> : items.length > 0 && <Pill tone="ok">All good</Pill>}
+        actions={
+          active.length ? (
+            <>
+              <SoftButton className="mac:@min-[900px]:hidden" onClick={() => setOpen({ mode: "vehicle" })}><Plus /> Add vehicle</SoftButton>
+              <SoftButton onClick={() => setOpen({ mode: "odometer", vehicle: active[0] })}><Gauge /> Update km</SoftButton>
+              <MainButton onClick={() => setOpen({ mode: "item", vehicle: active[0] })}><Plus /> Add service</MainButton>
+            </>
+          ) : (
+            <MainButton onClick={() => setOpen({ mode: "vehicle" })}><Plus /> Add vehicle</MainButton>
+          )
+        }
+        find="Search services"
+        view="all"
+        tiles={[
+          { id: "all", label: "All", icon: Wrench, color: "#007aff", empty: active.length ? "No services yet. Add one, like Engine oil every 2,000 km." : "No vehicles yet. Add your motorcycle or car first." },
+          { id: "soon", label: "Due soon", icon: Bell, color: "#ff9500", empty: "Nothing due soon." },
+        ]}
+        groups={[
+          { title: "Vehicles", views: active.map(vehicleView) },
+          { title: "Archived", views: archived.map(vehicleView) },
+        ]}
+        foot={
+          <>
+            <FootButton icon={Plus} onClick={() => setOpen({ mode: "vehicle" })}>Add vehicle</FootButton>
+            <p className="px-[9px] pb-1 pt-2 text-[12px] text-faint">Update the km now and then, like when you refuel, so the “km left” stays right.</p>
+          </>
+        }
+        items={items}
+        widgets={
+          <>
+            {active.map((v) => <VehicleWidget key={v.id} vehicle={v} onKm={() => setOpen({ mode: "odometer", vehicle: v })} next={all.find((x) => x.v.id === v.id && x.st)} />)}
+            <Widget wide icon={Bell} title="Due soon" color="var(--warning)">
+              <WidgetRows ids={soon.slice(0, 2).map(({ i }) => String(i.id))} empty="Nothing due soon." />
+            </Widget>
+            <NumberWidget icon={Wallet} title="Spent this year" color="var(--positive)" value={formatRM(logs.reduce((s, l) => s + (l.cost ?? 0), 0))} hint={`${logs.length} service${logs.length === 1 ? "" : "s"}`} />
+            <NumberWidget icon={Receipt} title="Receipts kept" color="var(--accent)" value={`${logs.filter((l) => l.files.length).length} of ${logs.length}`} hint={`services in ${year}`} />
+          </>
+        }
+      />
 
       <Modal open={open !== null} onClose={close} title={title}>
         {open?.mode === "vehicle" && <VehicleForm vehicle={open.vehicle} onDone={close} />}
-        {open?.mode === "odometer" && <OdometerForm vehicle={open.vehicle} onDone={close} />}
-        {open?.mode === "item" && <ItemForm vehicle={open.vehicle} item={open.item} onDone={close} />}
+        {open?.mode === "odometer" && <OdometerForm vehicles={active} first={open.vehicle} onDone={close} />}
+        {open?.mode === "item" && <ItemForm vehicle={open.vehicle} vehicles={active} item={open.item} onDone={close} />}
         {open?.mode === "service" && (
           <ServiceForm vehicle={open.vehicle} item={open.item} accounts={accounts} categories={categories} onDone={close} />
         )}
@@ -139,96 +187,83 @@ export function VehiclesManager({
   );
 }
 
-function VehicleCard({ vehicle: v, onOpen }: { vehicle: VehicleRow; onOpen: (o: Open) => void }) {
-  const items = [...v.items].sort((a, b) => {
-    if (a.active !== b.active) return a.active ? -1 : 1;
-    const la = a.nextDueKm === null ? Infinity : a.nextDueKm - v.odometer;
-    const lb = b.nextDueKm === null ? Infinity : b.nextDueKm - v.odometer;
-    return la - lb;
-  });
-
+function ServiceDetail({ vehicle: v, item: i, onOpen }: { vehicle: VehicleRow; item: VehicleItemRow; onOpen: (o: Open) => void }) {
+  const [busy, start] = useTransition();
+  const st = statusOf(v, i);
   return (
-    <section className="card overflow-hidden">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-subtle">
-          <Bike className="size-5 text-muted" strokeWidth={1.75} />
-        </span>
-        <button type="button" onClick={() => onOpen({ mode: "vehicle", vehicle: v })} className="group min-w-0 flex-1 text-left">
-          <p className="flex items-center gap-1.5 truncate text-[15px] font-medium">
-            {v.name}
-            {v.plate && <span className="font-normal text-muted">· {v.plate}</span>}
-            <Pencil className="size-3.5 text-muted opacity-0 transition group-hover:opacity-100" />
-          </p>
-          <p className="text-[13px] text-muted">
-            <span className="font-medium tabular-nums text-ink">{formatKm(v.odometer)}</span> · {updatedLabel(v.odometerDate)}
-          </p>
-        </button>
-        <button type="button" onClick={() => onOpen({ mode: "odometer", vehicle: v })} className="btn h-9 border border-line px-3 text-[13px] hover:bg-subtle">
-          <Gauge className="size-4" strokeWidth={1.75} /> Update km
-        </button>
-      </div>
-
-      {items.length === 0 ? (
-        <p className="px-5 py-6 text-center text-[13px] text-muted">
-          No service items yet. Add one, like <span className="text-ink">Engine oil every 2,000 km</span>.
-        </p>
-      ) : (
-        <ul className="divide-y divide-line">
-          {items.map((i) => (
-            <ItemLine key={i.id} item={i} odometer={v.odometer}
-              onEdit={() => onOpen({ mode: "item", vehicle: v, item: i })}
-              onService={i.active ? () => onOpen({ mode: "service", vehicle: v, item: i }) : undefined}
-            />
-          ))}
-        </ul>
-      )}
-
-      <button
-        type="button"
-        onClick={() => onOpen({ mode: "item", vehicle: v })}
-        className="flex w-full items-center gap-1.5 border-t border-line px-5 py-3 text-[13px] text-muted hover:text-ink"
+    <>
+      <DetailHead {...lookOf(i.name)} title={i.name} sub={vehicleName(v)} onEdit={() => onOpen({ mode: "item", vehicle: v, item: i })} />
+      <Figure
+        left={st && <Ring value={st.progress ?? (st.left < 0 ? 100 : 0)} size={104} width={11} color={RING[st.tone]}>{Math.round(st.progress ?? (st.left < 0 ? 100 : 0))}%</Ring>}
+        value={st ? formatKm(Math.abs(st.left)) : i.active ? "No target" : "Paused"}
+        sub={st ? (st.left < 0 ? "past the service target" : "left until the next service") : i.active ? "Set “Every (km)” or “Next at (km)” to track it" : "Not counted until you resume it"}
       >
-        <Plus className="size-3.5" /> Add service item
-      </button>
-    </section>
+        {st && <Pill tone={st.tone === "overdue" ? "bad" : st.tone === "soon" ? "warn" : "ok"}>{st.tone === "overdue" ? "Overdue" : st.tone === "soon" ? "Due soon" : "All good"}</Pill>}
+      </Figure>
+      {!v.archived && (
+        <Actions>
+          {i.active ? (
+            <MainButton onClick={() => onOpen({ mode: "service", vehicle: v, item: i })}><Check /> Mark serviced</MainButton>
+          ) : (
+            <MainButton disabled={busy} onClick={() => start(async () => void (await setVehicleItemActive(i.id, true)))}><Play /> Resume</MainButton>
+          )}
+          <SoftButton onClick={() => onOpen({ mode: "odometer", vehicle: v })}><Gauge /> Update km</SoftButton>
+        </Actions>
+      )}
+      <Box>
+        <Field label="Next at">{i.nextDueKm !== null && formatKm(i.nextDueKm)}</Field>
+        <Field label="Repeats">{i.intervalKm && `Every ${formatKm(i.intervalKm)}`}</Field>
+        <Field label="Last done">{[i.lastDoneDate && formatDay(i.lastDoneDate), i.lastDoneKm !== null && `at ${formatKm(i.lastDoneKm)}`].filter(Boolean).join(" ")}</Field>
+        <Field label="Km now">{formatKm(v.odometer)}</Field>
+      </Box>
+      <NoteBox>{i.note}</NoteBox>
+      {i.logs.length > 0 && <SectionTitle>Service history</SectionTitle>}
+      <History
+        rows={i.logs.map((l) => ({
+          id: l.id,
+          title: formatDay(l.doneDate),
+          sub: [formatKm(l.odometer), l.note].filter(Boolean).join(" · "),
+          right: l.cost !== null && <Amount>{formatRM(l.cost)}</Amount>,
+          below: <Attachments target="vehicleServiceLog" id={l.id} files={l.files} className="mt-2" />,
+        }))}
+      />
+    </>
   );
 }
 
-function ItemLine({ item: i, odometer, onEdit, onService }: { item: VehicleItemRow; odometer: number; onEdit: () => void; onService?: () => void }) {
-  const status = i.active ? kmStatus(odometer, i.nextDueKm, i.lastDoneKm, i.intervalKm) : null;
-  const meta = [
-    i.intervalKm ? `Every ${formatKm(i.intervalKm)}` : null,
-    i.nextDueKm !== null ? `next at ${formatKm(i.nextDueKm)}` : "no target set",
-    i.lastDoneDate ? `last done ${formatDay(i.lastDoneDate)}` : null,
-  ].filter(Boolean).join(" · ");
-
+function VehicleWidget({ vehicle: v, next, onKm }: { vehicle: VehicleRow; next?: { i: VehicleItemRow; st: ReturnType<typeof statusOf> }; onKm: () => void }) {
+  const st = next?.st;
   return (
-    <li className={cn("flex items-center gap-3 px-5 py-3.5", !i.active && "opacity-60")}>
-      <button type="button" onClick={onEdit} className="min-w-0 flex-1 text-left">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="truncate text-[15px] font-medium">{i.name}</span>
-          {status && <ToneBadge tone={status.tone} label={status.label} />}
-          {!i.active && <span className="text-[12px] text-muted">Paused</span>}
+    <Widget wide icon={vehicleIcon(v)} title={vehicleName(v)} color="var(--teal)" right={<button type="button" onClick={onKm} className="text-accent">Update km</button>}>
+      <div className="mt-3.5 flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="text-[26px] font-bold leading-[1.15] tracking-[-0.03em] tabular-nums">{formatKm(v.odometer)}</div>
+          <div className="text-muted">Km {updatedLabel(v.odometerDate)}</div>
         </div>
-        <p className="mt-0.5 truncate text-[13px] text-muted">{meta}</p>
-        {status?.progress != null && (
-          <div className="mt-2 h-1.5 max-w-md overflow-hidden rounded-full bg-subtle">
-            <div
-              className={cn(
-                "h-full rounded-full transition-[width] duration-500",
-                status.tone === "overdue" ? "bg-negative" : status.tone === "soon" ? "bg-warning" : "bg-accent",
-              )}
-              style={{ width: `${status.progress}%` }}
-            />
+        {next && st && (
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <Ring value={st.progress ?? (st.left < 0 ? 100 : 0)} color={RING[st.tone]}>{Math.round(st.progress ?? (st.left < 0 ? 100 : 0))}%</Ring>
+            <div className="min-w-0">
+              <div className="truncate font-semibold">{next.i.name}</div>
+              <div className="text-[12.5px] text-muted">{st.label}</div>
+            </div>
           </div>
         )}
-      </button>
-      {onService && (
-        <button type="button" onClick={onService} className="btn h-9 shrink-0 border border-line px-3 text-[13px] hover:bg-subtle">
-          <Check className="size-4" strokeWidth={2} /> Done
-        </button>
-      )}
-    </li>
+      </div>
+    </Widget>
+  );
+}
+
+/** Which vehicle a form is for; only shown when there's a choice. */
+function VehicleSelect({ vehicles, value, onChange }: { vehicles: VehicleRow[]; value: number; onChange: (id: number) => void }) {
+  if (vehicles.length < 2) return <input type="hidden" name="vehicleId" value={value} />;
+  return (
+    <div>
+      <label htmlFor="vehicleId" className="label">Vehicle</label>
+      <select id="vehicleId" name="vehicleId" value={value} onChange={(e) => onChange(Number(e.target.value))} className="input">
+        {vehicles.map((v) => <option key={v.id} value={v.id}>{vehicleName(v)}</option>)}
+      </select>
+    </div>
   );
 }
 
@@ -278,7 +313,9 @@ function VehicleForm({ vehicle, onDone }: { vehicle?: VehicleRow; onDone: () => 
   );
 }
 
-function OdometerForm({ vehicle, onDone }: { vehicle: VehicleRow; onDone: () => void }) {
+function OdometerForm({ vehicles, first, onDone }: { vehicles: VehicleRow[]; first: VehicleRow; onDone: () => void }) {
+  const [id, setId] = useState(first.id);
+  const vehicle = vehicles.find((v) => v.id === id) ?? first;
   const [state, action, saving] = useActionState(updateOdometer, undefined);
   const [value, setValue] = useState("");
   useEffect(() => {
@@ -289,7 +326,7 @@ function OdometerForm({ vehicle, onDone }: { vehicle: VehicleRow; onDone: () => 
 
   return (
     <form action={action} autoComplete="off" className="space-y-4">
-      <input type="hidden" name="vehicleId" value={vehicle.id} />
+      <VehicleSelect vehicles={vehicles} value={vehicle.id} onChange={setId} />
       <p className="text-[13px] text-muted">
         Last reading: <span className="font-medium tabular-nums text-ink">{formatKm(vehicle.odometer)}</span> · {updatedLabel(vehicle.odometerDate)}
       </p>
@@ -317,7 +354,8 @@ function OdometerForm({ vehicle, onDone }: { vehicle: VehicleRow; onDone: () => 
   );
 }
 
-function ItemForm({ vehicle, item, onDone }: { vehicle: VehicleRow; item?: VehicleItemRow; onDone: () => void }) {
+function ItemForm({ vehicle, vehicles, item, onDone }: { vehicle: VehicleRow; vehicles: VehicleRow[]; item?: VehicleItemRow; onDone: () => void }) {
+  const [vehicleId, setVehicleId] = useState(vehicle.id);
   const [state, action, saving] = useActionState(saveVehicleItem, undefined);
   const { result, busy, run } = useRun(onDone);
   useEffect(() => {
@@ -327,7 +365,7 @@ function ItemForm({ vehicle, item, onDone }: { vehicle: VehicleRow; item?: Vehic
   return (
     <div className="space-y-5">
       <form action={action} autoComplete="off" className="space-y-4">
-        {item ? <input type="hidden" name="id" value={item.id} /> : <input type="hidden" name="vehicleId" value={vehicle.id} />}
+        {item ? <input type="hidden" name="id" value={item.id} /> : <VehicleSelect vehicles={vehicles} value={vehicleId} onChange={setVehicleId} />}
         <div>
           <label htmlFor="name" className="label">What needs servicing?</label>
           <input id="name" name="name" list="vehicle-items" autoComplete="off" defaultValue={item?.name ?? ""} maxLength={80} placeholder="e.g. Engine oil" className="input" required autoFocus={!item} />
@@ -369,25 +407,6 @@ function ItemForm({ vehicle, item, onDone }: { vehicle: VehicleRow; item?: Vehic
           </button>
         </div>
       </form>
-
-      {item && item.logs.length > 0 && (
-        <div className="border-t border-line pt-4">
-          <p className="mb-2 text-[13px] font-medium">Service history</p>
-          <ul className="text-[13px] text-muted">
-            {item.logs.map((l) => (
-              <li key={l.id} className="border-b border-line py-2 last:border-0">
-                <div className="flex justify-between gap-3">
-                  <span className="truncate">
-                    {formatDay(l.doneDate)} · <span className="tabular-nums">{formatKm(l.odometer)}</span>{l.note ? ` · ${l.note}` : ""}
-                  </span>
-                  {l.cost !== null && <span className="shrink-0 tabular-nums">{formatRM(l.cost)}</span>}
-                </div>
-                <Attachments target="vehicleServiceLog" id={l.id} files={l.files} className="mt-1.5" />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }

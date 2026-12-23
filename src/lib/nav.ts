@@ -57,6 +57,7 @@ export const MOBILE_PRIMARY = ["/", "/finance", "/planner", "/music"];
 // Sub-pages, so search can jump straight to them.
 export const SUB_PAGES: { href: string; label: string; parent: string }[] = [
   { href: "/finance/bills", label: "Bills", parent: "Finance" },
+  { href: "/finance/overview", label: "Overview", parent: "Finance" },
   { href: "/finance/transactions", label: "Records (all income & spending)", parent: "Finance" },
   { href: "/finance/accounts", label: "Accounts", parent: "Finance" },
   { href: "/finance/budget", label: "Budget", parent: "Finance" },

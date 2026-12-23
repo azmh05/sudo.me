@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { AppShell } from "@/components/AppShell";
 import { Sidebar } from "@/components/Sidebar";
@@ -5,6 +6,7 @@ import { TopBar } from "@/components/TopBar";
 import { MobileNav } from "@/components/MobileNav";
 import { Dock } from "@/components/Dock";
 import { IdleLock } from "@/components/IdleLock";
+import { LayoutModeProvider } from "@/components/LayoutMode";
 import { MusicProvider } from "@/components/music/MusicProvider";
 import { SearchPalette } from "@/components/SearchPalette";
 import { maybeAutoBackup } from "@/lib/backup";
@@ -24,8 +26,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     getFavouriteIds(),
   ]);
 
+  const layout = (await cookies()).get("ui")?.value === "widgets" ? "widgets" : "mac";
+
   return (
-    // MusicProvider keeps a song playing while you move between pages.
+    <LayoutModeProvider initial={layout}>
+    {/* MusicProvider keeps a song playing while you move between pages. */}
     <MusicProvider favouriteIds={favouriteIds}>
       <AppShell
         sidebar={<Sidebar />}
@@ -38,5 +43,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <SearchPalette />
       <IdleLock minutes={user.idleLockMinutes} />
     </MusicProvider>
+    </LayoutModeProvider>
   );
 }

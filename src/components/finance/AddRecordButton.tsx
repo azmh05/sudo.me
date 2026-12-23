@@ -9,20 +9,17 @@ import { TransactionForm } from "./TransactionForm";
 export function AddRecordButton({
   accounts,
   categories,
-  className = "",
 }: {
   accounts: AccountOption[];
   categories: CategoryOption[];
-  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
 
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`btn-primary h-10 ${className}`}>
-        <Plus className="size-[18px]" strokeWidth={2} />
-        Add record
+      <button type="button" onClick={() => setOpen(true)} className="btn mt-2 h-[34px] w-full bg-fill text-[13.5px] widgets:rounded-full">
+        <Plus className="size-4" strokeWidth={2} /> Add record
       </button>
       <Modal open={open} onClose={close} title="New record">
         <TransactionForm accounts={accounts} categories={categories} onDone={close} />

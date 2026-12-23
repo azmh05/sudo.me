@@ -1,13 +1,10 @@
+import { FinancePage } from "@/components/finance/FinancePage";
 import { requireUser } from "@/lib/auth";
-import { BudgetForm } from "@/components/finance/BudgetForm";
-import { currentMonthKey, monthLabel } from "@/lib/dates";
-import { getBudgetStatus } from "@/lib/finance";
+import { getFinancePage } from "@/lib/finance-page";
 
 export const metadata = { title: "Budget" };
 
-export default async function BudgetPage() {
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
-  const month = currentMonthKey();
-  const rows = await getBudgetStatus(month);
-  return <BudgetForm rows={rows} monthLabel={monthLabel(month)} />;
+  return <FinancePage data={await getFinancePage("budget", await searchParams)} />;
 }
