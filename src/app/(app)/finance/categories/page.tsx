@@ -1,11 +1,10 @@
+import { FinancePage } from "@/components/finance/FinancePage";
 import { requireUser } from "@/lib/auth";
-import { CategoriesManager } from "@/components/finance/CategoriesManager";
-import { getCategoryOptions } from "@/lib/finance";
+import { getFinancePage } from "@/lib/finance-page";
 
 export const metadata = { title: "Categories" };
 
-export default async function CategoriesPage() {
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   await requireUser(); // layouts don't re-run on navigation, so each page checks the login itself
-  const categories = await getCategoryOptions();
-  return <CategoriesManager categories={categories} />;
+  return <FinancePage data={await getFinancePage("categories", await searchParams)} />;
 }

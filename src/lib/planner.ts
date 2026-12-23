@@ -71,7 +71,7 @@ export async function getPlannerItems(startISO: string, endISO: string): Promise
       time: a.time,
       title: a.title,
       sub: [a.time ? formatTime(a.time) : null, a.place, a.status === "DONE" ? "Done" : null].filter(Boolean).join(" · ") || null,
-      href: "/health",
+      href: `/health?item=a${a.id}`,
     })),
     ...bills.map((b) => ({
       key: `b${b.id}`,
@@ -80,7 +80,7 @@ export async function getPlannerItems(startISO: string, endISO: string): Promise
       time: null,
       title: `${b.name} due`,
       sub: formatRM(b.amount),
-      href: "/finance/bills",
+      href: `/finance/bills?item=b${b.id}`,
     })),
   ]);
 }

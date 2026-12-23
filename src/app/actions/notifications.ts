@@ -18,14 +18,14 @@ export async function saveSubscription(sub: SubJSON, device: string): Promise<Ac
 
   const data = { p256dh: p256dh.slice(0, 200), auth: auth.slice(0, 100), device: device.slice(0, 80) || "This device" };
   await db.pushSubscription.upsert({ where: { endpoint }, create: { endpoint, ...data }, update: data });
-  revalidatePath("/settings/notifications");
+  revalidatePath("/settings", "layout");
   return { ok: true, message: "Notifications are on for this device." };
 }
 
 export async function removeSubscription(endpointOrId: string | number): Promise<ActionResult> {
   await requireUser();
   await db.pushSubscription.deleteMany({ where: typeof endpointOrId === "number" ? { id: endpointOrId } : { endpoint: endpointOrId } });
-  revalidatePath("/settings/notifications");
+  revalidatePath("/settings", "layout");
   return { ok: true, message: "Notifications turned off for that device." };
 }
 
@@ -46,6 +46,6 @@ export async function saveNotificationPrefs(_prev: ActionResult, fd: FormData): 
   if (!isTime(summaryTime)) return { error: "Choose a valid morning time." };
   const data = Object.fromEntries(BOOLS.map((k) => [k, fd.get(k) === "on"])) as Record<(typeof BOOLS)[number], boolean>;
   await db.notificationPrefs.upsert({ where: { id: 1 }, create: { id: 1, ...data, summaryTime }, update: { ...data, summaryTime } });
-  revalidatePath("/settings/notifications");
+  revalidatePath("/settings", "layout");
   return { ok: true, message: "Saved." };
 }

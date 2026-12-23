@@ -192,7 +192,7 @@ export async function getAlbumTracks(listId: string): Promise<Track[]> {
   return tracks;
 }
 
-// ---- Play history (for Quick picks and "Because you played") ----
+// ---- Play history (for Quick picks and Recent) ----
 export async function getQuickPicks(): Promise<Track[]> {
   // Songs you play most, newer plays first; topped up with Favourites.
   const played = await db.musicTrack.findMany({
@@ -209,9 +209,9 @@ export async function getQuickPicks(): Promise<Track[]> {
   return picks.slice(0, 9).map(toTrack);
 }
 
-export async function getLastPlayed(): Promise<Track | null> {
-  const t = await db.musicTrack.findFirst({ where: { lastPlayedAt: { not: null } }, orderBy: { lastPlayedAt: "desc" } });
-  return t ? toTrack(t) : null;
+export async function getRecentPlays(): Promise<Track[]> {
+  const rows = await db.musicTrack.findMany({ where: { lastPlayedAt: { not: null } }, orderBy: { lastPlayedAt: "desc" }, take: 30 });
+  return rows.map(toTrack);
 }
 
 // ---- Typing suggestions ----

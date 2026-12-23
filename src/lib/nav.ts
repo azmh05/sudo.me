@@ -57,6 +57,7 @@ export const MOBILE_PRIMARY = ["/", "/finance", "/planner", "/music"];
 // Sub-pages, so search can jump straight to them.
 export const SUB_PAGES: { href: string; label: string; parent: string }[] = [
   { href: "/finance/bills", label: "Bills", parent: "Finance" },
+  { href: "/finance/overview", label: "Overview", parent: "Finance" },
   { href: "/finance/transactions", label: "Records (all income & spending)", parent: "Finance" },
   { href: "/finance/accounts", label: "Accounts", parent: "Finance" },
   { href: "/finance/budget", label: "Budget", parent: "Finance" },
@@ -64,7 +65,7 @@ export const SUB_PAGES: { href: string; label: string; parent: string }[] = [
   { href: "/planner/tasks", label: "Tasks", parent: "Planner" },
   { href: "/planner/calendar", label: "Calendar", parent: "Planner" },
   { href: "/planner/journal", label: "Journal", parent: "Planner" },
-  { href: "/settings", label: "Security & password", parent: "Settings" },
+  { href: "/settings/security", label: "Security & password", parent: "Settings" },
   { href: "/settings/appearance", label: "Appearance: layout, theme, lamp login", parent: "Settings" },
   { href: "/settings/notifications", label: "Notifications", parent: "Settings" },
   { href: "/settings/data", label: "Export & backups", parent: "Settings" },

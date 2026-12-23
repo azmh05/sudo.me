@@ -48,23 +48,23 @@ export async function searchHub(raw: string): Promise<SearchHit[]> {
       group: "Finance records",
       title: t.note || t.category?.name || TX_LABEL[t.type],
       sub: `${TX_LABEL[t.type]} ${formatRM(t.amount)} · ${formatDay(dateToISO(t.date))}`,
-      href: `/finance/transactions?month=all&q=${encodeURIComponent(q)}`,
+      href: `/finance/transactions?month=all&q=${encodeURIComponent(q)}&item=t${t.id}`,
     })),
     ...bills.map((b) => ({
       key: `b${b.id}`,
       group: "Bills",
       title: b.name,
       sub: `${formatRM(b.amount)}${b.active ? "" : " · paused"}`,
-      href: "/finance/bills",
+      href: `/finance/bills?item=b${b.id}`,
     })),
-    ...goals.map((g) => ({ key: `g${g.id}`, group: "Goals", title: g.name, sub: g.archived ? "Archived" : undefined, href: "/goals" })),
-    ...records.map((r) => ({ key: `r${r.id}`, group: "Records", title: r.title, sub: r.issuer ?? undefined, href: "/records" })),
+    ...goals.map((g) => ({ key: `g${g.id}`, group: "Goals", title: g.name, sub: g.archived ? "Archived" : undefined, href: `/goals?item=${g.id}` })),
+    ...records.map((r) => ({ key: `r${r.id}`, group: "Records", title: r.title, sub: r.issuer ?? undefined, href: `/records?item=${r.id}` })),
     ...tasks.map((t) => ({
       key: `k${t.id}`,
       group: "Tasks",
       title: t.title,
       sub: [t.done ? "Done" : null, t.dueDate ? formatDay(dateToISO(t.dueDate)) : null].filter(Boolean).join(" · ") || undefined,
-      href: "/planner/tasks",
+      href: `/planner/tasks?item=t${t.id}`,
     })),
     ...events.map((e) => ({
       key: `e${e.id}`,
@@ -73,6 +73,6 @@ export async function searchHub(raw: string): Promise<SearchHit[]> {
       sub: formatDay(dateToISO(e.date)),
       href: `/planner/calendar?month=${dateToISO(e.date).slice(0, 7)}&day=${dateToISO(e.date)}`,
     })),
-    ...appts.map((a) => ({ key: `a${a.id}`, group: "Health", title: a.title, sub: formatDay(dateToISO(a.date)), href: "/health" })),
+    ...appts.map((a) => ({ key: `a${a.id}`, group: "Health", title: a.title, sub: formatDay(dateToISO(a.date)), href: `/health?item=a${a.id}` })),
   ];
 }

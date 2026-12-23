@@ -13,14 +13,18 @@
   --subtle: #efeff2;
   --line: #e3e3e8;
   --ink: #1d1d1f;
-  --muted: #86868b;
-  --faint: #aeaeb2;
+  --muted: #6e6e73;
+  --faint: #98989d;
+  --fill: rgb(0 0 0 / 0.05);
   --accent: #007aff;
   --accent-ink: #ffffff;
   --sand: #e5e5ea;
-  --positive: #1f9d45;
-  --negative: #e5392f;
-  --warning: #c26e00;
+  --positive: #1f8a3f;
+  --negative: #d92d23;
+  --warning: #ab5f00;
+  --teal: #1a7f92;
+  --violet: #5856d6;
+  --purple: #8f3fbd;
   --spark: #007aff;
   --hero-from: #ffffff;
   --hero-to: #ffffff;
@@ -45,14 +49,18 @@
   --subtle: #3a3a3c;
   --line: #3a3a3c;
   --ink: #f5f5f7;
-  --muted: #98989d;
-  --faint: #636366;
+  --muted: #a1a1a6;
+  --faint: #7c7c80;
+  --fill: rgb(255 255 255 / 0.08);
   --accent: #0a84ff;
   --accent-ink: #ffffff;
   --sand: #48484a;
   --positive: #32d74b;
   --negative: #ff6961;
   --warning: #ffb340;
+  --teal: #5ac8dc;
+  --violet: #a09eff;
+  --purple: #d08af5;
   --spark: #0a84ff;
   --hero-from: #2c2c2e;
   --hero-to: #2c2c2e;
@@ -69,6 +77,8 @@
 /* Widgets: an iPad-like wallpaper behind frosted cards, bigger corners. */
 [data-ui="widgets"] {
   --bg: transparent;
+  --muted: #5c5c63;
+  --fill: rgb(120 120 128 / 0.12);
   --card-bg: rgb(255 255 255 / 0.74);
   --card-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.6), 0 10px 30px rgb(0 0 0 / 0.08);
   --radius: 22px;
@@ -76,6 +86,9 @@
   --wall: radial-gradient(circle at 15% 10%, #a9c8ff, transparent 50%), radial-gradient(circle at 90% 90%, #ffc6e6, transparent 55%), #eef0fb;
 }
 [data-ui="widgets"].dark {
+  --muted: #b4b4ba;
+  --faint: #8e8e93;
+  --fill: rgb(255 255 255 / 0.1);
   --card-bg: rgb(28 28 30 / 0.72);
   --card-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08), 0 10px 30px rgb(0 0 0 / 0.25);
   --wall: radial-gradient(circle at 15% 10%, #2b3d7a, transparent 50%), radial-gradient(circle at 90% 90%, #6b2a63, transparent 55%), #0d0e1a;
@@ -96,6 +109,10 @@
   --color-sand: var(--sand);
   --color-faint: var(--faint);
   --color-side: var(--side);
+  --color-fill: var(--fill);
+  --color-teal: var(--teal);
+  --color-violet: var(--violet);
+  --color-purple: var(--purple);
   --font-sans: var(--font-body), -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
   --font-brand: var(--font-body), -apple-system, ui-sans-serif, sans-serif;
 }
@@ -179,15 +196,45 @@
 @utility row-line {
   @apply flex min-h-[46px] items-center gap-3 border-b border-line;
 }
-/* The row of big numbers at the top of a page (balance, income …): one small card each. */
-@utility stat-strip {
-  @apply grid gap-[var(--gap)];
-  & > * {
-    @apply rounded-[var(--radius)] bg-[var(--card-bg)] px-[18px] py-4 shadow-[var(--card-shadow)];
+/* A group of rows in an item's details: a card on Mac, a soft grey box inside the Widgets pop-up. */
+@utility detail-box {
+  @apply rounded-xl bg-[var(--card-bg)] shadow-[var(--card-shadow)];
+  .sheet & {
+    @apply rounded-2xl bg-fill shadow-none;
   }
-  [data-ui="widgets"] & > * {
-    backdrop-filter: blur(30px) saturate(1.6);
+}
+.sheet {
+  background: color-mix(in srgb, #f7f7fb 96%, transparent);
+  box-shadow: var(--pop-shadow);
+}
+.dark .sheet {
+  background: color-mix(in srgb, #1f1f24 96%, transparent);
+}
+.sheet[open] {
+  animation: up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+/* Widgets: the grid of cards at the top of a page. Sizes follow the width of the page, not the screen. */
+@utility widget-grid {
+  @apply grid auto-rows-[minmax(178px,auto)] grid-flow-row-dense grid-cols-1 gap-[var(--gap)] @min-[560px]:grid-cols-2 @min-[960px]:grid-cols-4;
+}
+/* Mac: views | list | details. Narrower windows put the views in a strip on top. */
+@utility panes {
+  @apply grid grid-cols-1 @min-[560px]:grid-cols-[252px_minmax(0,1fr)] @min-[560px]:grid-rows-[auto_minmax(0,1fr)] @min-[900px]:grid-cols-[200px_260px_minmax(0,1fr)] @min-[900px]:grid-rows-[minmax(0,1fr)] @min-[1080px]:grid-cols-[218px_286px_minmax(0,1fr)];
+  &[data-wide] {
+    @apply @min-[560px]:grid-cols-1 @min-[900px]:grid-cols-[200px_minmax(0,1fr)] @min-[1080px]:grid-cols-[218px_minmax(0,1fr)];
   }
+  &[data-two] {
+    @apply @min-[560px]:grid-cols-[240px_minmax(0,1fr)] @min-[560px]:grid-rows-[minmax(0,1fr)] @min-[900px]:grid-cols-[280px_minmax(0,1fr)];
+  }
+}
+@utility pane-side {
+  @apply flex min-w-0 gap-1.5 overflow-x-auto border-b border-line px-3.5 py-2.5 [scrollbar-width:none] @min-[560px]:col-span-full @min-[900px]:col-span-1 @min-[900px]:flex-col @min-[900px]:gap-0 @min-[900px]:overflow-y-auto @min-[900px]:border-b-0 @min-[900px]:border-r @min-[900px]:px-3 @min-[900px]:py-3.5;
+}
+@utility pane-list {
+  @apply flex min-h-0 min-w-0 flex-col border-line @min-[560px]:border-r;
+}
+@utility pane-scroll {
+  @apply min-h-0 min-w-0 overflow-y-auto overscroll-contain;
 }
 /* Gentle entrance animations (Profile). Turned off when the laptop asks for reduced motion. */
 @keyframes up {
@@ -250,6 +297,43 @@
     border-bottom: 1px solid var(--line);
     background: color-mix(in oklab, var(--bg) 82%, transparent);
     backdrop-filter: blur(20px);
+  }
+}
+/* Mac pages with panes: the page fills the window and each pane scrolls on its own. */
+@media screen and (min-width: 640px) {
+  [data-ui="mac"] #app-shell:has([data-panes]) #app-scroll {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  [data-ui="mac"] #app-shell:has([data-panes]) #app-topbar {
+    flex-shrink: 0;
+    padding-bottom: 14px;
+    max-width: none;
+    border-bottom: 1px solid var(--line);
+  }
+  [data-ui="mac"] #app-shell:has([data-panes]) main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    max-width: none;
+    padding: 0;
+  }
+  /* Room for the floating music player, so it never hides the last rows. */
+  [data-ui="mac"] body:has([data-panes]) [data-player-space] {
+    display: none;
+  }
+  [data-ui="mac"] body:has([data-player-space]) .pane-scroll::after {
+    content: "";
+    display: block;
+    height: 84px;
+  }
+}
+@media screen and (min-width: 1024px) {
+  [data-ui="mac"] #app-shell:has([data-panes]) #app-scroll {
+    height: 100%;
   }
 }
 /* Widgets: the page background is see-through, so text "in the page colour" (on a dark ink chip,

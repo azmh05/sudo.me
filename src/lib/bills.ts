@@ -66,7 +66,7 @@ export async function getUpcoming(days = 7): Promise<UpcomingItem[]> {
       name: b.name,
       amount: b.amount,
       dueDate: dateToISO(b.nextDueDate),
-      href: "/finance/bills",
+      href: `/finance/bills?item=b${b.id}`,
     })),
     ...records
       .map((r) => ({ r, iso: dateToISO(r.expiryDate!) }))
@@ -78,7 +78,7 @@ export async function getUpcoming(days = 7): Promise<UpcomingItem[]> {
         amount: null,
         dueDate: iso,
         remindDays: r.remindDays,
-        href: "/records",
+        href: `/records?item=${r.id}`,
       })),
     // Booked appointments in the next week (or passed but not marked done yet).
     ...appts.map((a) => {
@@ -90,7 +90,7 @@ export async function getUpcoming(days = 7): Promise<UpcomingItem[]> {
         name: a.title,
         amount: null,
         dueDate: date,
-        href: "/health",
+        href: `/health?item=a${a.id}`,
         badge: past
           ? { tone: "overdue" as const, label: "Mark as done" }
           : { tone: "soon" as const, label: `${relativeDay(date)}${a.time ? ` · ${formatTime(a.time)}` : ""}` },
@@ -107,7 +107,7 @@ export async function getUpcoming(days = 7): Promise<UpcomingItem[]> {
           name: c.name,
           amount: null,
           dueDate: date,
-          href: "/health",
+          href: `/health?item=c${c.id}`,
           badge: { tone: date < today ? ("overdue" as const) : ("soon" as const), label: "Time to book" },
         };
       }),

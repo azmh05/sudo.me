@@ -46,8 +46,8 @@ export function ThemePicker() {
 
 type Layout = "mac" | "widgets";
 const LAYOUTS: { id: Layout; name: string; text: string }[] = [
-  { id: "mac", name: "Mac", text: "Side menu and a window, like a MacBook app" },
-  { id: "widgets", name: "Widgets", text: "Widgets and a dock, like an iPad home screen" },
+  { id: "mac", name: "Mac", text: "Sidebar and window" },
+  { id: "widgets", name: "Widgets", text: "Home screen and dock" },
 ];
 
 // Mac or Widgets. Saved on this laptop (like the theme) and applied at once to every page.
@@ -61,13 +61,14 @@ export function LayoutPicker() {
   function pick(l: Layout) {
     try {
       localStorage.setItem("ui", l);
+      document.cookie = `ui=${l};path=/;max-age=31536000;samesite=lax`;
     } catch {}
     document.documentElement.dataset.ui = l;
     setLayout(l);
   }
 
   return (
-    <div role="radiogroup" aria-label="Layout" className="mt-4 grid gap-4 sm:grid-cols-2">
+    <div role="radiogroup" aria-label="Layout" className="mt-3.5 grid grid-cols-2 gap-4">
       {LAYOUTS.map((l) => {
         const on = layout === l.id;
         return (

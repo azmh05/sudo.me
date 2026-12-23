@@ -12,7 +12,7 @@ export async function backupNow(): Promise<ActionResult> {
   await requireUser();
   try {
     const name = await createBackup("manual");
-    revalidatePath("/settings/data");
+    revalidatePath("/settings", "layout");
     return { ok: true, message: `Backup ${name} created.` };
   } catch (e) {
     return { error: `Backup failed: ${(e as Error).message}` };
@@ -23,7 +23,7 @@ export async function removeBackup(name: string): Promise<ActionResult> {
   await requireUser();
   if (!isBackupName(name)) return { error: "Invalid backup." };
   await deleteBackup(name);
-  revalidatePath("/settings/data");
+  revalidatePath("/settings", "layout");
   return { ok: true };
 }
 
