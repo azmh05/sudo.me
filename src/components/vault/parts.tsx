@@ -8,6 +8,7 @@ import {
 import { wifiQr, type VaultItemRow } from "@/app/actions/vault";
 import type { VaultKind } from "@/lib/vault-items";
 import { STRENGTH_LABEL, type Strength } from "@/lib/vault-password";
+import { findLogo, isPicture } from "@/lib/vault-logos";
 import { cn } from "@/lib/utils";
 
 /** Category icons and the colour each one gets. */
@@ -51,7 +52,23 @@ function loginColor(name: string) {
   return PALETTE[h % PALETTE.length];
 }
 
-export function Tile({ name, kind, size }: { name: string; kind: VaultKind; size: number }) {
+export type TileItem = { name: string; kind: VaultKind; website?: string; logo?: string; accounts?: { username: string }[] };
+
+/** The logo an item gets by itself. Only logins and bank cards belong to a brand. */
+export const autoLogo = (i: TileItem) => (i.kind === "login" || i.kind === "card" ? findLogo({ name: i.name, website: i.website, username: i.accounts?.[0]?.username }) : null);
+
+/** An item's square: its own picture, else the brand's logo, else a letter or the icon of its kind. */
+export function Tile({ item, size }: { item: TileItem; size: number }) {
+  const { name, kind, logo } = item;
+  const auto = logo ? null : autoLogo(item);
+  const src = isPicture(logo) ? logo : auto && `/logos/${auto.id}.svg`;
+  if (src)
+    return (
+      <span aria-hidden className="v-tile logo" style={{ width: size, height: size }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt="" draggable={false} />
+      </span>
+    );
   const k = kindOf(kind);
   const Icon = k.icon;
   return (
@@ -75,7 +92,7 @@ export function subtitle(i: VaultItemRow) {
 export function ItemButton({ item, on, sub, onClick, star = true }: { item: VaultItemRow; on?: boolean; sub?: string; onClick: () => void; star?: boolean }) {
   return (
     <button type="button" onClick={onClick} aria-current={on || undefined} className={cn("v-li", on && "on")}>
-      <Tile name={item.name} kind={item.kind} size={36} />
+      <Tile item={item} size={36} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{item.name}</span>
         <span className="sub truncate">{sub ?? subtitle(item)}</span>
@@ -172,13 +189,14 @@ export function WifiQr({ item, size, onLocked }: { item: VaultItemRow; size: num
   );
 }
 
-/** A pop-up on top of the page. Closes with Esc or a click outside. */
-export function Sheet({ onClose, label, className, children }: { onClose: () => void; label: string; className?: string; children: React.ReactNode }) {
+/** A pop-up on top of the page. Closes with Esc or a click outside. `away` hides it but keeps what is typed in it. */
+export function Sheet({ onClose, label, className, away = false, children }: { onClose: () => void; label: string; className?: string; away?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const downOutside = useRef(false);
   useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
+    if (away) ref.current?.close();
+    else if (!ref.current?.open) ref.current?.showModal();
+  }, [away]);
   return (
     <dialog
       ref={ref}

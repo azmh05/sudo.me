@@ -93,7 +93,7 @@ export function VaultDetail({ item, category, tools, onDeleted }: { item: VaultI
   return (
     <div className="v-detail">
       <div className="flex items-center gap-[15px]">
-        <Tile name={item.name} kind={item.kind} size={58} />
+        <Tile item={item} size={58} />
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[23px] font-bold leading-[1.2] tracking-[-0.025em]">{item.name}</h2>
           <p className="truncate text-muted">{category ?? kindOf(item.kind).name}</p>

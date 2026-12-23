@@ -17,6 +17,7 @@ import {
 } from "@/lib/vault";
 import qrcode from "qrcode-generator";
 import { isExpired, isOld, VAULT_KINDS, wifiOf, wifiText, type VaultField, type VaultKind, type VaultPlain } from "@/lib/vault-items";
+import { cleanLogo } from "@/lib/vault-logos";
 import { isPasswordField, strength, type Strength } from "@/lib/vault-password";
 
 export type VaultCategoryRow = { id: number; name: string; icon: string; count: number };
@@ -37,10 +38,12 @@ export type VaultItemRow = {
   updatedAt: string;
   /** Logins only: a password that is weak, or not changed for over a year. */
   problem: "weak" | "old" | null;
+  /** "letter" or an uploaded picture. Without it, the logo is found by name. */
+  logo?: string;
   /** Bank cards: the last 4 digits, to tell cards apart. */
   last4: string | null;
 };
-export type VaultDeletedRow = { id: number; name: string; kind: VaultKind; deletedAt: string };
+export type VaultDeletedRow = { id: number; name: string; kind: VaultKind; website: string; logo?: string; deletedAt: string };
 export type VaultView =
   | { status: "new" }
   | { status: "locked" }
@@ -95,7 +98,7 @@ export async function getVault(): Promise<VaultView> {
 
     const deleted = all
       .filter(({ p }) => p.deletedAt && !isExpired(p))
-      .map(({ r, p }) => ({ id: r.id, name: p.name, kind: p.kind, deletedAt: p.deletedAt! }))
+      .map(({ r, p }) => ({ id: r.id, name: p.name, kind: p.kind, website: p.website, logo: p.logo, deletedAt: p.deletedAt! }))
       .sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
     const items = all
       .filter(({ p }) => !p.deletedAt)
@@ -121,6 +124,7 @@ export async function getVault(): Promise<VaultView> {
         updatedAt: r.updatedAt.toISOString(),
         problem: problemOf(p, r.updatedAt),
         last4: last4Of(p),
+        logo: p.logo,
       }))
       .sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
     const count = (id: number) => items.filter((i) => i.categoryId === id).length;
@@ -225,6 +229,7 @@ export type VaultItemInput = {
   name: string;
   website: string;
   note: string;
+  logo?: string;
   accounts: VaultAccountInput[];
 };
 export type VaultAccountInput = {
@@ -268,12 +273,16 @@ export async function saveVaultItem(input: VaultItemInput): Promise<Result & { i
     // Drop empty extra accounts, but always keep at least one.
     const kept = accounts.filter((a, i) => i === 0 || a.username || a.fields.length);
 
+    const logo = cleanLogo(input.logo);
+    if (input.logo && !logo) return { error: "That picture can't be used. Try another one." };
+
     const data = sealItem({
       kind: VAULT_KINDS.includes(input.kind) ? input.kind : (oldPlain?.kind ?? "login"),
       name,
       website: str(input.website, 300),
       note: str(input.note, 2000),
       accounts: kept.length ? kept : [{ label: "", username: "", fields: [] }],
+      ...(logo ? { logo } : {}),
       pinned: oldPlain?.pinned ?? false,
       ...(oldPlain?.usedAt ? { usedAt: oldPlain.usedAt } : {}),
     });

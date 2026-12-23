@@ -1,3 +1,5 @@
+import { cleanLogo } from "./vault-logos";
+
 // What a Vault item looks like, and small helpers with no database in them (see vault.ts for the lock).
 
 export const VAULT_KINDS = ["login", "card", "wifi", "id", "note"] as const;
@@ -14,6 +16,7 @@ export type VaultPlain = {
   accounts: VaultAccount[];
   pinned: boolean;
   usedAt?: string; // last time something in it was shown or copied
+  logo?: string; // "letter" or an uploaded picture; without it the logo is found by name (see vault-logos.ts)
   deletedAt?: string; // set while it's in Recently deleted
 };
 
@@ -28,6 +31,7 @@ export function readItem(p: StoredItem): VaultPlain {
   const accounts: VaultAccount[] = Array.isArray(p.accounts)
     ? p.accounts.map((a) => ({ label: a?.label ?? "", username: a?.username ?? "", fields: Array.isArray(a?.fields) ? a.fields : [] }))
     : [{ label: "", username: p.username ?? "", fields: Array.isArray(p.fields) ? p.fields : [] }];
+  const logo = cleanLogo(p.logo);
   return {
     kind: VAULT_KINDS.includes(p.kind as VaultKind) ? (p.kind as VaultKind) : "login",
     name: p.name ?? "",
@@ -36,6 +40,7 @@ export function readItem(p: StoredItem): VaultPlain {
     accounts: accounts.length ? accounts : [{ label: "", username: "", fields: [] }],
     pinned: p.pinned === true,
     ...(p.usedAt ? { usedAt: p.usedAt } : {}),
+    ...(logo ? { logo } : {}),
     ...(p.deletedAt ? { deletedAt: p.deletedAt } : {}),
   };
 }

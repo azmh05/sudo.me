@@ -7,6 +7,8 @@ import { useMusic } from "@/components/music/MusicProvider";
 import { FormError } from "@/components/Modal";
 import { lockState } from "@/lib/lock-state";
 
+const LAST_USE = "lastUse";
+
 // Locks the Hub after `minutes` without any mouse, keyboard, touch or scroll activity
 // (or after the tab was in the background that long). You are signed out, but the page
 // stays where it is behind a lock screen, so a song that is playing keeps playing.
@@ -17,9 +19,21 @@ export function IdleLock({ minutes }: { minutes: number }) {
   useEffect(() => {
     if (!minutes || locked) return;
     const limit = minutes * 60_000;
-    last.current = Date.now();
-    const bump = () => (last.current = Date.now());
+    // Tabs share the time of the last use, so a forgotten tab doesn't sign you out of the one you're typing in.
+    let shared = 0;
+    const bump = () => {
+      last.current = Date.now();
+      if (last.current - shared < 5_000) return;
+      shared = last.current;
+      try {
+        localStorage.setItem(LAST_USE, String(shared));
+      } catch {}
+    };
+    bump();
     const check = () => {
+      try {
+        last.current = Math.max(last.current, Math.min(Date.now(), Number(localStorage.getItem(LAST_USE)) || 0));
+      } catch {}
       if (Date.now() - last.current < limit) return;
       lockState.locked = true;
       setLocked(true);
@@ -59,6 +73,11 @@ function LockScreen({ onUnlocked }: { onUnlocked(): void }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // A real pop-up, so it also covers (and hides) any form that was left open. The form keeps what was typed.
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!ref.current?.open) ref.current?.showModal();
+  }, []);
 
   const submit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -83,7 +102,13 @@ function LockScreen({ onUnlocked }: { onUnlocked(): void }) {
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label="Locked" className="fixed inset-0 z-[200] grid place-items-center bg-bg px-6">
+    <dialog
+      ref={ref}
+      aria-label="Locked"
+      onCancel={(e) => e.preventDefault()}
+      onClose={() => ref.current?.showModal()}
+      className="fixed inset-0 z-[200] m-0 grid h-dvh max-h-none w-full max-w-none place-items-center border-0 bg-bg px-6 text-ink widgets:[background:var(--wall)]"
+    >
       <div className="anim-up w-full max-w-[340px] text-center">
         <div className="mx-auto grid size-12 place-items-center rounded-full border border-line">
           <Lock className="size-5 text-muted" strokeWidth={1.75} />
@@ -108,6 +133,6 @@ function LockScreen({ onUnlocked }: { onUnlocked(): void }) {
           </div>
         )}
       </div>
-    </div>
+    </dialog>
   );
 }
