@@ -9,6 +9,7 @@
 import crypto from "node:crypto";
 import { promisify } from "node:util";
 import { rawDb as db } from "./db";
+import { readItem, type VaultPlain } from "./vault-items";
 
 const scrypt = promisify(crypto.scrypt) as (pw: string, salt: Buffer, len: number, opts: crypto.ScryptOptions) => Promise<Buffer>;
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
@@ -16,9 +17,6 @@ const CHECK_TEXT = "zak.hub vault ok";
 export const LOCK_MINUTES = 5;
 const MAX_TRIES = 5;
 
-export type VaultField = { label: string; value: string; secret: boolean };
-export type VaultAccount = { label: string; username: string; fields: VaultField[] };
-export type VaultPlain = { name: string; website: string; note: string; accounts: VaultAccount[] };
 export const MAX_ACCOUNTS = 10;
 
 // Kept on globalThis so every part of the server sees the same unlocked state.
@@ -135,9 +133,10 @@ export async function changeVaultPassword(current: string, next: string): Promis
   }
   const salt = crypto.randomBytes(16);
   const newKey = await deriveKey(next, salt);
-  const items = await db.vaultItem.findMany({ select: { id: true, data: true } });
+  const items = await db.vaultItem.findMany({ select: { id: true, data: true, updatedAt: true } });
   await db.$transaction([
-    ...items.map((it) => db.vaultItem.update({ where: { id: it.id }, data: { data: seal(newKey, open(oldKey, it.data)) } })),
+    // updatedAt stays as it was: the items themselves didn't change.
+    ...items.map((it) => db.vaultItem.update({ where: { id: it.id }, data: { data: seal(newKey, open(oldKey, it.data)), updatedAt: it.updatedAt } })),
     db.vaultMeta.update({ where: { id: 1 }, data: { salt: salt.toString("base64"), check: seal(newKey, CHECK_TEXT) } }),
   ]);
   state.key = newKey;
@@ -147,12 +146,4 @@ export async function changeVaultPassword(current: string, next: string): Promis
 
 export const sealItem = (plain: VaultPlain) => seal(vaultKey(), JSON.stringify(plain));
 
-// Items saved before accounts existed had one username and one list of fields: that becomes account 1.
-type StoredItem = Partial<VaultPlain> & { username?: string; fields?: VaultField[] };
-export function openItem(data: string): VaultPlain {
-  const p = JSON.parse(open(vaultKey(), data)) as StoredItem;
-  const accounts: VaultAccount[] = Array.isArray(p.accounts)
-    ? p.accounts.map((a) => ({ label: a?.label ?? "", username: a?.username ?? "", fields: Array.isArray(a?.fields) ? a.fields : [] }))
-    : [{ label: "", username: p.username ?? "", fields: Array.isArray(p.fields) ? p.fields : [] }];
-  return { name: p.name ?? "", website: p.website ?? "", note: p.note ?? "", accounts: accounts.length ? accounts : [{ label: "", username: "", fields: [] }] };
-}
+export const openItem = (data: string): VaultPlain => readItem(JSON.parse(open(vaultKey(), data)));
