@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { ConfirmDelete, FormError } from "../Modal";
 import { FileDrop } from "../Attachments";
 import { MoneyInput } from "../MoneyInput";
+import { BeforeBalanceNote } from "./AccountForm";
 import { RemindSelect } from "../RemindSelect";
 
 function useRun(onDone: () => void) {
@@ -117,10 +118,12 @@ export function BillForm({
 export function PayForm({ bill, accounts, onDone }: { bill: BillRow; accounts: AccountOption[]; onDone: () => void }) {
   const [state, action, saving] = useActionState(payBill, undefined);
   const [record, setRecord] = useState(true);
+  const [paidDate, setPaidDate] = useState(todayISO());
   useEffect(() => {
     if (state?.ok) onDone();
   }, [state, onDone]);
   const usableAccounts = accounts.filter((a) => !a.archived);
+  const [accountId, setAccountId] = useState(bill.accountId ?? usableAccounts[0]?.id);
 
   return (
     <form action={action} autoComplete="off" className="space-y-4">
@@ -135,7 +138,7 @@ export function PayForm({ bill, accounts, onDone }: { bill: BillRow; accounts: A
         </div>
         <div>
           <label htmlFor="paidDate" className="label">Paid on</label>
-          <input id="paidDate" name="paidDate" type="date" defaultValue={todayISO()} className="input" required />
+          <input id="paidDate" name="paidDate" type="date" value={paidDate} onChange={(e) => setPaidDate(e.target.value)} className="input" required />
         </div>
       </div>
 
@@ -152,11 +155,13 @@ export function PayForm({ bill, accounts, onDone }: { bill: BillRow; accounts: A
       {record && (
         <div>
           <label htmlFor="accountId" className="label">Paid from</label>
-          <select id="accountId" name="accountId" defaultValue={bill.accountId ?? usableAccounts[0]?.id} className="input">
+          <select id="accountId" name="accountId" value={accountId} onChange={(e) => setAccountId(Number(e.target.value))} className="input">
             {usableAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </div>
       )}
+
+      {record && <BeforeBalanceNote account={accounts.find((a) => a.id === accountId)} date={paidDate} />}
 
       <FileDrop />
 

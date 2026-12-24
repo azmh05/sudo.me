@@ -28,6 +28,7 @@ import { formatDay, todayISO } from "@/lib/dates";
 import { ACCOUNT_LOOK, billLook, categoryLook } from "@/lib/finance-look";
 import type { FinancePageData } from "@/lib/finance-page";
 import { addInterval, dueInfo, FREQ_LABEL } from "@/lib/schedule";
+import { BILL_DAYS, spendable, type Spendable } from "@/lib/spendable";
 import { useOpenNewFromUrl } from "@/lib/use-open-new";
 import { ACCOUNT_TYPE_LABEL, TX_TYPE_LABEL, type AccountWithBalance, type BillRow, type CategoryOption, type CategoryWithBudget, type CatKind, type TxRow } from "@/lib/types";
 import { cn, formatRM, percent } from "@/lib/utils";
@@ -37,7 +38,7 @@ import { Modal } from "../Modal";
 import { Board, BoardCard, FlowLegend, KpiCard } from "../panes/board";
 import { Actions, Amount, Bar, Box, DetailHead, dueTone, Field, Figure, FileBox, History, MainButton, NoteBox, Pill, Ring, SectionTitle, SoftButton, Tile } from "../panes/parts";
 import { FootLink, NumberWidget, PanesPage, RingRow, Widget, type PaneItem } from "../panes/PanesPage";
-import { AccountForm } from "./AccountForm";
+import { AccountForm, SetBalanceForm } from "./AccountForm";
 import { BudgetForm } from "./BudgetForm";
 import { CategoryForm } from "./CategoryForm";
 import { CashflowChart, CategoryBars } from "./Charts";
@@ -51,6 +52,7 @@ type Open =
   | { mode: "bill"; bill?: BillRow }
   | { mode: "pay"; bill: BillRow }
   | { mode: "account"; account?: AccountWithBalance }
+  | { mode: "balance"; account: AccountWithBalance }
   | { mode: "category"; category?: CategoryOption; kind: CatKind }
   | { mode: "limits" }
   | null;
@@ -59,12 +61,25 @@ const TITLE = (o: NonNullable<Open>) =>
   o.mode === "tx" ? (o.tx ? "Edit record" : "New record") :
   o.mode === "bill" ? (o.bill ? "Edit bill" : "New bill") :
   o.mode === "pay" ? `Pay ${o.bill.name}` :
+  o.mode === "balance" ? `Set ${o.account.name} balance` :
   o.mode === "account" ? (o.account ? "Edit account" : "New account") :
   o.mode === "category" ? (o.category ? "Edit category" : "New category") : "Monthly budget";
 
 const inDays = (n: number) => addInterval(todayISO(), "DAY", n);
 // "Paid" until the next due date comes near again; then "Mark paid" is back.
 const paidThisRound = (b: BillRow) => !!b.payments[0] && b.payments[0].paidDate >= inDays(-31) && b.nextDueDate > inDays(7);
+
+/** How "Can spend" is worked out, shown under the number. */
+function SpendSum({ sum }: { sum: Spendable }) {
+  const rows = [["Balance", formatRM(sum.balance)], [`Bills, ${BILL_DAYS} days`, `− ${formatRM(sum.bills)}`], ["Savings", `− ${formatRM(sum.savings)}`]];
+  return (
+    <span className="mt-1 grid gap-[3px] text-[12.5px] tabular-nums">
+      {rows.map(([label, value]) => (
+        <span key={label} className="flex flex-wrap justify-between gap-x-2"><span>{label}</span><span className="whitespace-nowrap text-[var(--color-ink)]">{value}</span></span>
+      ))}
+    </span>
+  );
+}
 
 export function FinancePage({ data }: { data: FinancePageData }) {
   const { accounts, categories, bills, budgets, totals, cashflow, spending, records, monthRecords, month, filter } = data;
@@ -74,7 +89,7 @@ export function FinancePage({ data }: { data: FinancePageData }) {
   useOpenNewFromUrl(() => setOpen({ mode: "bill" }));
 
   const activeAccounts = accounts.filter((a) => !a.archived);
-  const balance = activeAccounts.reduce((s, a) => s + a.balance, 0);
+  const sum = spendable(accounts, bills);
   const activeBills = bills.filter((b) => b.active);
   const due = activeBills.filter((b) => b.nextDueDate <= inDays(7));
   const limited = budgets.filter((b) => b.monthlyBudget !== null);
@@ -135,7 +150,7 @@ export function FinancePage({ data }: { data: FinancePageData }) {
       right: <Amount className={a.balance < 0 ? "text-negative" : ""}>{formatRM(a.balance)}</Amount>,
       views: ["accounts"],
       group: a.archived ? "Archived" : "In use",
-      detail: () => <AccountDetail account={a} onEdit={() => setOpen({ mode: "account", account: a })} />,
+      detail: () => <AccountDetail account={a} onEdit={() => setOpen({ mode: "account", account: a })} onSet={() => setOpen({ mode: "balance", account: a })} />,
     })),
     ...categories.map((c): PaneItem => ({
       id: `c${c.id}`,
@@ -180,7 +195,7 @@ export function FinancePage({ data }: { data: FinancePageData }) {
               </div>
             ),
           },
-          { id: "overview", label: "Overview", icon: ChartColumn, color: "#34c759", href: "/finance/overview", count: "", wide: <Overview data={data} balance={balance} budgetTotal={budgetTotal} /> },
+          { id: "overview", label: "Overview", icon: ChartColumn, color: "#34c759", href: "/finance/overview", count: "", wide: <Overview data={data} sum={sum} budgetTotal={budgetTotal} /> },
         ]}
         groups={[
           {
@@ -218,7 +233,7 @@ export function FinancePage({ data }: { data: FinancePageData }) {
         items={items}
         widgets={
           <>
-            <NumberWidget icon={Wallet} title="Balance" color="var(--accent)" value={formatRM(balance)} hint={`${activeAccounts.length} account${activeAccounts.length === 1 ? "" : "s"}`} href="/finance/accounts" />
+            <NumberWidget icon={Wallet} title="Can spend" color="var(--accent)" value={formatRM(sum.canSpend)} hint={<SpendSum sum={sum} />} href="/finance/accounts" />
             <NumberWidget icon={Receipt} title="Bills due" color="var(--warning)" value={formatRM(due.reduce((s, b) => s + b.amount, 0))} hint={due.length ? `${due.length} in the next 7 days` : "Nothing in the next 7 days"} href="/finance/bills" />
             <Widget icon={ChartPie} title="Budget" color="var(--purple)" href="/finance/budget">
               {budgetTotal ? (
@@ -253,6 +268,7 @@ export function FinancePage({ data }: { data: FinancePageData }) {
         {open?.mode === "bill" && <BillForm bill={open.bill} accounts={accounts} categories={categories} onDone={close} />}
         {open?.mode === "pay" && <PayForm bill={open.bill} accounts={accounts} onDone={close} />}
         {open?.mode === "account" && <AccountForm account={open.account} onDone={close} />}
+        {open?.mode === "balance" && <SetBalanceForm account={open.account} onDone={close} />}
         {open?.mode === "category" && <CategoryForm category={open.category} kind={open.kind} onDone={close} />}
         {open?.mode === "limits" && <BudgetForm rows={budgets} onDone={close} />}
       </Modal>
@@ -349,19 +365,20 @@ function BudgetDetail({ row: c, records, onEdit }: { row: CategoryWithBudget; re
   );
 }
 
-function AccountDetail({ account: a, onEdit }: { account: AccountWithBalance; onEdit: () => void }) {
+function AccountDetail({ account: a, onEdit, onSet }: { account: AccountWithBalance; onEdit: () => void; onSet: () => void }) {
   return (
     <>
       <DetailHead {...ACCOUNT_LOOK[a.type]} title={a.name} sub={a.archived ? `${ACCOUNT_TYPE_LABEL[a.type]} · Archived` : ACCOUNT_TYPE_LABEL[a.type]} onEdit={onEdit} />
       <Figure label="Balance" value={<span className={a.balance < 0 ? "text-negative" : ""}>{formatRM(a.balance)}</span>} />
       <Actions>
+        <MainButton onClick={onSet}><Wallet /> Set balance</MainButton>
         <Link href={`/finance/transactions?month=all&account=${a.id}`} className="btn h-[34px] bg-fill widgets:rounded-full"><ReceiptText className="size-4" /> See records</Link>
       </Actions>
       <Box>
-        <Field label="Opening balance">{formatRM(a.openingBalance)}</Field>
+        <Field label="Balance set">{a.balanceDate ? formatDay(a.balanceDate) : "Not yet"}</Field>
         <Field label="Note">{a.note}</Field>
       </Box>
-      <p className="mt-3 text-[12.5px] text-muted">Set the opening balance to what the account holds today. From then on, the balance updates by itself from your records.</p>
+      <p className="mt-3 text-[12.5px] text-muted">{a.balanceDate ? "Records from before that day are kept as history and don't change the balance." : "Set the balance to what the account holds today. Older records stay as history, and new ones update it from then on."}</p>
     </>
   );
 }
@@ -381,7 +398,7 @@ function CategoryDetail({ category: c, spent, onEdit }: { category: CategoryOpti
   );
 }
 
-function Overview({ data, balance, budgetTotal }: { data: FinancePageData; balance: number; budgetTotal: number }) {
+function Overview({ data, sum, budgetTotal }: { data: FinancePageData; sum: Spendable; budgetTotal: number }) {
   const { totals, month, cashflow, spending, budgets, accounts } = data;
   const active = accounts.filter((a) => !a.archived);
   const limited = budgets.filter((b) => b.monthlyBudget !== null);
@@ -392,7 +409,7 @@ function Overview({ data, balance, budgetTotal }: { data: FinancePageData; balan
         <MonthSwitcher month={month.key} basePath="/finance/overview" />
       </div>
       <Board>
-        <KpiCard icon={Wallet} color="#007aff" ink="var(--accent)" label="Balance" value={formatRM(balance)} hint={`${active.length} account${active.length === 1 ? "" : "s"} today`} href="/finance/accounts" />
+        <KpiCard icon={Wallet} color="#007aff" ink="var(--accent)" label="Can spend" value={formatRM(sum.canSpend)} hint={<SpendSum sum={sum} />} href="/finance/accounts" />
         <KpiCard icon={ArrowDownLeft} color="#34c759" ink="var(--positive)" label={`Income · ${month.short}`} value={formatRM(totals.income)} href={`/finance/transactions?month=${month.key}&type=INCOME`} />
         <KpiCard icon={ArrowUpRight} color="#ff9500" ink="var(--warning)" label={`Spent · ${month.short}`} value={formatRM(totals.expense)} hint={budgetTotal ? `${percent(totals.expense, budgetTotal)}% of ${formatRM(budgetTotal)} budget` : "No budget set"} href={`/finance/transactions?month=${month.key}&type=EXPENSE`} />
         <KpiCard icon={PiggyBank} color="#af52de" ink="var(--purple)" label="Kept" value={`${percent(Math.max(0, totals.net), totals.income)}%`} hint={totals.net >= 0 ? `${formatRM(totals.net)} left over` : `${formatRM(-totals.net)} more than you received`} href="/goals" />

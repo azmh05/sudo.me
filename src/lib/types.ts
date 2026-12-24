@@ -5,7 +5,7 @@ export type TxKind = "INCOME" | "EXPENSE" | "TRANSFER";
 export type AccountKind = "BANK" | "EWALLET" | "CASH" | "CARD" | "SAVINGS" | "OTHER";
 export type CatKind = "INCOME" | "EXPENSE";
 
-export type AccountOption = { id: number; name: string; type: AccountKind; archived: boolean };
+export type AccountOption = { id: number; name: string; type: AccountKind; archived: boolean; balanceDate: string | null };
 export type CategoryOption = { id: number; name: string; kind: CatKind; archived: boolean };
 
 export type AccountWithBalance = AccountOption & {

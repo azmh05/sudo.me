@@ -1,9 +1,9 @@
 "use client";
 
 import { useActionState, useEffect, useState, useTransition } from "react";
-import { deleteAccount, saveAccount, setAccountArchived } from "@/app/actions/finance";
-import { senToInput } from "@/lib/money";
-import { ACCOUNT_TYPE_LABEL, type AccountWithBalance, type ActionResult } from "@/lib/types";
+import { deleteAccount, saveAccount, saveBalance, setAccountArchived } from "@/app/actions/finance";
+import { formatDay, todayISO } from "@/lib/dates";
+import { ACCOUNT_TYPE_LABEL, type AccountOption, type AccountWithBalance, type ActionResult } from "@/lib/types";
 import { formatRM } from "@/lib/utils";
 import { ConfirmDelete, FormError } from "../Modal";
 import { MoneyInput } from "../MoneyInput";
@@ -40,16 +40,12 @@ export function AccountForm({ account, onDone }: { account?: AccountWithBalance;
             ))}
           </select>
         </div>
-        <div>
-          <label htmlFor="openingBalance" className="label">Opening balance (RM)</label>
-          <MoneyInput
-            id="openingBalance"
-            name="openingBalance"
-            allowNegative
-            defaultValue={account ? senToInput(account.openingBalance) : ""}
-            className="input pr-11"
-          />
-        </div>
+        {!account && (
+          <div>
+            <label htmlFor="openingBalance" className="label">Money in it now (RM)</label>
+            <MoneyInput id="openingBalance" name="openingBalance" allowNegative className="input pr-11" />
+          </div>
+        )}
       </div>
       <div>
         <label htmlFor="note" className="label">Note (optional)</label>
@@ -78,5 +74,48 @@ export function AccountForm({ account, onDone }: { account?: AccountWithBalance;
         </button>
       </div>
     </form>
+  );
+}
+
+export function SetBalanceForm({ account, onDone }: { account: AccountWithBalance; onDone: () => void }) {
+  const [state, action, saving] = useActionState(saveBalance, undefined);
+  useEffect(() => {
+    if (state?.ok) onDone();
+  }, [state, onDone]);
+
+  return (
+    <form action={action} autoComplete="off" className="space-y-4">
+      <input type="hidden" name="id" value={account.id} />
+      <div>
+        <label htmlFor="balance" className="label">Money in {account.name} now</label>
+        <div className="relative">
+          <span className="pointer-events-none absolute inset-y-0 left-3.5 z-10 flex items-center text-[15px] text-muted">RM</span>
+          <MoneyInput id="balance" name="balance" allowNegative autoFocus className="input h-14 pl-12 pr-11 text-[22px] font-semibold" />
+        </div>
+      </div>
+      <div>
+        <label htmlFor="date" className="label">As of</label>
+        <input id="date" name="date" type="date" defaultValue={todayISO()} max={todayISO()} className="input" required />
+      </div>
+      <p className="rounded-xl bg-subtle px-3.5 py-3 text-[13px] text-muted">
+        <b className="font-semibold text-ink">Older bills and records stay as history</b>
+        <br />
+        Anything dated before this day no longer changes the balance. What you add from now on does.
+      </p>
+      <FormError message={state?.error} />
+      <div className="flex">
+        <button type="submit" disabled={saving} className="btn-primary ml-auto min-w-28">{saving ? "Saving…" : "Set balance"}</button>
+      </div>
+    </form>
+  );
+}
+
+/** Shown when a record is dated before its account's balance was set, so it won't move the balance. */
+export function BeforeBalanceNote({ account, date }: { account?: AccountOption; date: string }) {
+  if (!account?.balanceDate || !date || date >= account.balanceDate) return null;
+  return (
+    <p className="rounded-xl bg-subtle px-3.5 py-2.5 text-[13px] text-muted">
+      This date is before you set the {account.name} balance ({formatDay(account.balanceDate)}), so it&apos;s kept as history and doesn&apos;t change that balance.
+    </p>
   );
 }
