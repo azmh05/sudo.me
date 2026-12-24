@@ -125,10 +125,11 @@ async function addAccountsSheet(wb: ExcelJS.Workbook) {
       { header: "Account", width: 20 },
       { header: "Type", width: 12 },
       { header: "Opening balance", width: 16, fmt: MONEY },
+      { header: "Counted from", width: 14 },
       { header: "Current balance", width: 16, fmt: MONEY },
       { header: "Status", width: 10 },
     ],
-    accounts.map((a) => [a.name, ACCOUNT_TYPE_LABEL[a.type], a.openingBalance / 100, a.balance / 100, a.archived ? "Archived" : "Active"]),
+    accounts.map((a) => [a.name, ACCOUNT_TYPE_LABEL[a.type], a.openingBalance / 100, a.balanceDate ?? "First record", a.balance / 100, a.archived ? "Archived" : "Active"]),
   );
 }
 

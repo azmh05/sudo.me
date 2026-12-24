@@ -63,10 +63,11 @@ export async function ensureFinanceDefaults() {
 // ---------- Accounts & categories ----------
 
 export async function getAccountOptions(): Promise<AccountOption[]> {
-  return db.account.findMany({
-    select: { id: true, name: true, type: true, archived: true },
+  const accounts = await db.account.findMany({
+    select: { id: true, name: true, type: true, archived: true, balanceDate: true },
     orderBy: [{ archived: "asc" }, { sortOrder: "asc" }, { id: "asc" }],
   });
+  return accounts.map((a) => ({ ...a, balanceDate: a.balanceDate && dateToISO(a.balanceDate) }));
 }
 
 export async function getCategoryOptions(): Promise<CategoryOption[]> {
@@ -76,19 +77,23 @@ export async function getCategoryOptions(): Promise<CategoryOption[]> {
   });
 }
 
-// Balance = opening balance + income − expenses − transfers out + transfers in
+// Balance = opening balance + income − expenses − transfers out + transfers in.
+// Once a balance is set by hand, only records from that day on count; older ones are history.
 export async function getAccountsWithBalances(): Promise<AccountWithBalance[]> {
+  const accounts = await db.account.findMany({ orderBy: [{ archived: "asc" }, { sortOrder: "asc" }, { id: "asc" }] });
+  const counted = (side: "accountId" | "toAccountId"): Prisma.TransactionWhereInput => ({
+    OR: accounts.map((a) => ({ [side]: a.id, ...(a.balanceDate && { date: { gte: a.balanceDate } }) })),
+  });
   const sumBy = (type: "INCOME" | "EXPENSE" | "TRANSFER") =>
-    db.transaction.groupBy({ by: ["accountId"], where: { type }, _sum: { amount: true } });
+    db.transaction.groupBy({ by: ["accountId"], where: { type, ...counted("accountId") }, _sum: { amount: true } });
 
-  const [accounts, income, expense, transferOut, transferIn] = await Promise.all([
-    db.account.findMany({ orderBy: [{ archived: "asc" }, { sortOrder: "asc" }, { id: "asc" }] }),
+  const [income, expense, transferOut, transferIn] = await Promise.all([
     sumBy("INCOME"),
     sumBy("EXPENSE"),
     sumBy("TRANSFER"),
     db.transaction.groupBy({
       by: ["toAccountId"],
-      where: { type: "TRANSFER" },
+      where: { type: "TRANSFER", ...counted("toAccountId") },
       _sum: { amount: true },
     }),
   ]);
@@ -105,6 +110,7 @@ export async function getAccountsWithBalances(): Promise<AccountWithBalance[]> {
     archived: a.archived,
     note: a.note,
     openingBalance: a.openingBalance,
+    balanceDate: a.balanceDate && dateToISO(a.balanceDate),
     balance:
       a.openingBalance +
       (inc.get(a.id) ?? 0) -
@@ -112,6 +118,19 @@ export async function getAccountsWithBalances(): Promise<AccountWithBalance[]> {
       (tOut.get(a.id) ?? 0) +
       (tIn.get(a.id) ?? 0),
   }));
+}
+
+// Sets what an account really holds at the end of `date`. Records already dated that day are part
+// of the amount you typed, so they're taken off the opening balance to avoid counting them twice.
+export async function setAccountBalance(id: number, amount: number, date: Date) {
+  await db.$transaction(async (tx) => {
+    const sameDay = await tx.transaction.findMany({
+      where: { date, OR: [{ accountId: id }, { toAccountId: id }] },
+      select: { type: true, amount: true, accountId: true },
+    });
+    const net = sameDay.reduce((s, t) => s + (t.type === "INCOME" || t.accountId !== id ? t.amount : -t.amount), 0);
+    await tx.account.update({ where: { id }, data: { openingBalance: amount - net, balanceDate: date } });
+  });
 }
 
 // ---------- Monthly figures ----------

@@ -5,8 +5,11 @@ import { revalidatePath } from "next/cache";
 import { attachFile, checkFile, removeAttachmentFiles } from "@/lib/attachments";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { isoToDate } from "@/lib/dates";
+import { getBills } from "@/lib/bills";
+import { isoToDate, todayISO } from "@/lib/dates";
+import { getAccountsWithBalances, setAccountBalance } from "@/lib/finance";
 import { parseAmount } from "@/lib/money";
+import { spendable } from "@/lib/spendable";
 import type { ActionResult } from "@/lib/types";
 
 const TX_TYPES = ["INCOME", "EXPENSE", "TRANSFER"] as const;
@@ -70,13 +73,28 @@ export async function saveTransaction(_prev: ActionResult, fd: FormData): Promis
   const fileError = checkFile(receipt);
   if (fileError) return { error: fileError };
 
+  // "Split this income": move part of a new income straight into a savings account.
+  const saveAmount = !id && type === "INCOME" ? parseAmount(str(fd, "saveAmount") || "0") : 0;
+  if (saveAmount === null) return { error: "The savings amount should look like 400.00" };
+  const saveToId = optId(fd, "saveToId");
+  if (saveAmount > 0) {
+    if (saveAmount > amount) return { error: "You can't move more to savings than this income." };
+    const to = saveToId ? await db.account.findUnique({ where: { id: saveToId } }) : null;
+    if (!to || to.type !== "SAVINGS" || to.id === accountId) return { error: "Choose a savings account to move the money to." };
+  }
+
   let savedId = id;
   if (id) {
     const exists = await db.transaction.findUnique({ where: { id } });
     if (!exists) return { error: "This record was already deleted." };
     await db.transaction.update({ where: { id }, data });
   } else {
-    savedId = (await db.transaction.create({ data })).id;
+    savedId = await db.$transaction(async (tx) => {
+      const saved = await tx.transaction.create({ data });
+      if (saveAmount > 0)
+        await tx.transaction.create({ data: { type: "TRANSFER", amount: saveAmount, date, accountId, toAccountId: saveToId, note: "Savings" } });
+      return saved.id;
+    });
   }
   const attachError = await attachFile("transaction", savedId!, receipt);
   if (attachError) {
@@ -84,6 +102,14 @@ export async function saveTransaction(_prev: ActionResult, fd: FormData): Promis
     return { error: `Saved, but the file wasn't attached: ${attachError}` };
   }
   return done();
+}
+
+// For "Split this income": what the next bills need, and what can be spent right now.
+export async function getIncomeSplit() {
+  await requireUser();
+  const [accounts, bills] = await Promise.all([getAccountsWithBalances(), getBills()]);
+  const { bills: billAmount, billCount, canSpend } = spendable(accounts, bills);
+  return { bills: billAmount, billCount, canSpend };
 }
 
 export async function deleteTransaction(id: number): Promise<ActionResult> {
@@ -108,23 +134,36 @@ export async function saveAccount(_prev: ActionResult, fd: FormData): Promise<Ac
 
   const rawOpening = str(fd, "openingBalance");
   const openingBalance = rawOpening === "" ? 0 : parseAmount(rawOpening, { allowNegative: true });
-  if (openingBalance === null) return { error: "Opening balance should look like 250.00" };
+  if (openingBalance === null) return { error: "The balance should look like 250.00" };
 
   const note = str(fd, "note").slice(0, 255) || null;
 
   try {
     if (id) {
-      await db.account.update({ where: { id }, data: { name, type, openingBalance, note } });
+      await db.account.update({ where: { id }, data: { name, type, note } }); // the balance is changed with "Set balance"
     } else {
       const last = await db.account.aggregate({ _max: { sortOrder: true } });
       await db.account.create({
-        data: { name, type, openingBalance, note, sortOrder: (last._max.sortOrder ?? 0) + 1 },
+        // A typed balance is today's, so older records added later don't change it.
+        data: { name, type, openingBalance, balanceDate: rawOpening ? isoToDate(todayISO()) : null, note, sortOrder: (last._max.sortOrder ?? 0) + 1 },
       });
     }
   } catch (e) {
     if (isUniqueError(e)) return { error: "You already have an account with that name." };
     throw e;
   }
+  return done();
+}
+
+export async function saveBalance(_prev: ActionResult, fd: FormData): Promise<ActionResult> {
+  await requireUser();
+  const id = optId(fd, "id");
+  if (!id || !(await db.account.findUnique({ where: { id } }))) return { error: "This account no longer exists." };
+  const amount = parseAmount(str(fd, "balance") || "0", { allowNegative: true });
+  if (amount === null) return { error: "The balance should look like 1,500.00" };
+  const date = isoToDate(str(fd, "date"));
+  if (!date || str(fd, "date") > todayISO()) return { error: "Choose today or an earlier date." };
+  await setAccountBalance(id, amount, date);
   return done();
 }
 

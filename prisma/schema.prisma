@@ -66,8 +66,10 @@ model Account {
   id             Int         @id @default(autoincrement())
   name           String      @unique
   type           AccountType
-  // Balance before your first record in the Hub. Can be negative (e.g. a card).
+  // Balance before the first record that counts (see balanceDate). Can be negative (e.g. a card).
   openingBalance Int         @default(0)
+  // The day the balance was last set by hand. Older records are history only; they no longer change it.
+  balanceDate    DateTime?
   note           String?
   archived       Boolean     @default(false)
   sortOrder      Int         @default(0)

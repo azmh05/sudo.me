@@ -3,13 +3,15 @@
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { deleteTransaction, saveTransaction } from "@/app/actions/finance";
 import { todayISO } from "@/lib/dates";
-import { senToInput } from "@/lib/money";
+import { parseAmount, senToInput } from "@/lib/money";
 import type { AccountOption, CategoryOption, TxKind, TxRow } from "@/lib/types";
 import { TX_TYPE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ConfirmDelete, FormError } from "../Modal";
 import { Attachments, FileDrop } from "../Attachments";
 import { MoneyInput } from "../MoneyInput";
+import { BeforeBalanceNote } from "./AccountForm";
+import { SplitIncome } from "./SplitIncome";
 
 export function TransactionForm({
   initial,
@@ -37,6 +39,13 @@ export function TransactionForm({
   const usableCategories = categories.filter(
     (c) => c.kind === type && (!c.archived || c.id === initial?.categoryId),
   );
+
+  const [amount, setAmount] = useState(initial ? senToInput(initial.amount) : "");
+  const [date, setDate] = useState(initial?.date ?? todayISO());
+  const [accountId, setAccountId] = useState(initial?.accountId ?? usableAccounts[0]?.id);
+  const account = accounts.find((a) => a.id === accountId);
+  // Only for new income that really adds to an everyday account.
+  const canSplit = !initial && type === "INCOME" && account?.type !== "SAVINGS" && !(account?.balanceDate && date < account.balanceDate);
 
   const fromLabel = type === "INCOME" ? "Into account" : "From account";
 
@@ -68,7 +77,8 @@ export function TransactionForm({
           <MoneyInput
             id="amount"
             name="amount"
-            defaultValue={initial ? senToInput(initial.amount) : ""}
+            value={amount}
+            onValueChange={setAmount}
             className="input h-14 pl-12 text-[22px] font-semibold tabular-nums"
             autoFocus={!initial}
             required
@@ -79,11 +89,11 @@ export function TransactionForm({
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label htmlFor="date" className="label">Date</label>
-          <input id="date" name="date" type="date" defaultValue={initial?.date ?? todayISO()} className="input" required />
+          <input id="date" name="date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="input" required />
         </div>
         <div>
           <label htmlFor="accountId" className="label">{fromLabel}</label>
-          <select id="accountId" name="accountId" defaultValue={initial?.accountId ?? usableAccounts[0]?.id} className="input" required>
+          <select id="accountId" name="accountId" value={accountId} onChange={(e) => setAccountId(Number(e.target.value))} className="input" required>
             {usableAccounts.map((a) => (
               <option key={a.id} value={a.id}>{a.name}</option>
             ))}
@@ -138,6 +148,9 @@ export function TransactionForm({
           className="input"
         />
       </div>
+
+      <BeforeBalanceNote account={account} date={date} />
+      {canSplit && <SplitIncome amount={parseAmount(amount) ?? 0} savings={usableAccounts.filter((a) => a.type === "SAVINGS")} />}
 
       {initial && (initial.files.length > 0 || initial.billFiles.length > 0) && (
         <div>
